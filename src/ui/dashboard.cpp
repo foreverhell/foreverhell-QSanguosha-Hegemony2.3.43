@@ -307,6 +307,7 @@ void Dashboard::_createRight()
 
     connect(ClientInstance, &Client::head_preshowed, this, &Dashboard::updateLeftHiddenMark);
     connect(ClientInstance, &Client::deputy_preshowed, this, &Dashboard::updateRightHiddenMark);
+    connect(ClientInstance, &Client::card_updated, this, &Dashboard::updateHandCardTransferable);
 
 
 
@@ -760,6 +761,37 @@ QList<TransferButton *> Dashboard::getTransferButtons() const
     return _transferButtons;
 }
 
+void Dashboard::updateHandCardTransferable(int cardId)
+{
+    CardItem *item = CardItem::FindItem(m_handCards, cardId);
+    if (!item || !item->getCard())
+        return;
+
+    const bool transferable = item->getCard()->isTransferable();
+    if (transferable)
+        item->setTransferable(true);
+
+    TransferButton *button = item->getTransferButton();
+    if (button) {
+        if (transferable) {
+            if (!_transferButtons.contains(button))
+                _transferButtons << button;
+            const bool enabled = ClientInstance->getStatus() == Client::Playing
+                && Sanguosha->getTransfer()->isAvailable(Self, CardUseStruct::CARD_USE_REASON_PLAY,
+                    Sanguosha->currentRoomState()->getCurrentCardUsePattern());
+            button->setEnabled(enabled);
+            item->setTransferable(enabled);
+        } else {
+            if (button->isDown())
+                button->click();
+            button->setEnabled(false);
+            _transferButtons.removeOne(button);
+            item->setTransferable(false);
+        }
+    }
+    item->update();
+}
+
 void Dashboard::skillButtonActivated()
 {
     QSanSkillButton *button = qobject_cast<QSanSkillButton *>(sender());
@@ -1145,7 +1177,7 @@ QList<CardItem *> Dashboard::removeHandCards(const QList<int> &card_ids)
             card_item->hideFrame();
             card_item->disconnect(this);
             card_item->setOuterGlowEffectEnabled(false);
-            if (card_item->getCard()->isTransferable()) {
+            if (card_item->getTransferButton()) {
                 card_item->setTransferable(false);
                 _transferButtons.removeOne(card_item->getTransferButton());
             }

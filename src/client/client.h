@@ -342,6 +342,7 @@ private slots:
     //void onPlayerChooseOrder();
 
 signals:
+    void card_updated(int cardId);
     void version_checked(const QString &version_number, const QString &mod_name);
     void server_connected();
     void error_message(const QString &msg);

@@ -197,13 +197,16 @@ void Client::updateCard(const QVariant &val)
         // reset card
         int cardId = val.toInt();
         Card *card = _m_roomState.getCard(cardId);
-        if (!card->isModified()) return;
+        if (!card || !card->isModified()) return;
         _m_roomState.resetCard(cardId);
+        emit card_updated(cardId);
     } else {
         // update card
         JsonArray args = val.value<JsonArray>();
-        Q_ASSERT(args.size() >= 5);
+        if (args.size() < 7) return;
         int cardId = args[0].toInt();
+        WrappedCard *wrapped = qobject_cast<WrappedCard *>(_m_roomState.getCard(cardId));
+        if (!wrapped) return;
         Card::Suit suit = (Card::Suit) args[1].toInt();
         int number = args[2].toInt();
         QString cardName = args[3].toString();
@@ -213,13 +216,14 @@ void Client::updateCard(const QVariant &val)
         JsonUtils::tryParse(args[6], flags);
 
         Card *card = Sanguosha->cloneCard(cardName, suit, number, flags);
+        if (!card) return;
         card->setId(cardId);
         card->setSkillName(skillName);
         card->setObjectName(objectName);
-        card->setTransferable(Sanguosha->getCard(cardId)->isTransferable());
-        WrappedCard *wrapped = Sanguosha->getWrappedCard(cardId);
-        Q_ASSERT(wrapped != NULL);
+        card->setTransferable(args.size() >= 8 && JsonUtils::isBool(args[7])
+            ? args[7].toBool() : wrapped->isTransferable());
         wrapped->copyEverythingFrom(card);
+        emit card_updated(cardId);
     }
 }
 

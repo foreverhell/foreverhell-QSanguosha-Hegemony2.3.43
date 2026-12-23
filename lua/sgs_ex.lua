@@ -571,7 +571,6 @@ function sgs.CreateViewAsSkill(spec)
 	local limit_mark = spec.limit_mark or ""
 
 	local skill = sgs.LuaViewAsSkill(spec.name, response_pattern, response_or_use, expand_pile, limit_mark)
-	if spec.frequency ~= nil then skill:setFrequency(spec.frequency) end
 
 	if type(spec.guhuo_type) == "string" and spec.guhuo_type ~= ""then
 		skill:setGuhuoType(spec.guhuo_type)
@@ -609,7 +608,6 @@ function sgs.CreateOneCardViewAsSkill(spec)
 	local limit_mark = spec.limit_mark or ""
 
 	local skill = sgs.LuaViewAsSkill(spec.name, response_pattern, response_or_use, expand_pile, limit_mark)
-	if spec.frequency ~= nil then skill:setFrequency(spec.frequency) end
 
 	if spec.relate_to_place then
 		skill:setRelateToPlace(spec.relate_to_place)
@@ -657,7 +655,6 @@ function sgs.CreateZeroCardViewAsSkill(spec)
 	local limit_mark = spec.limit_mark or ""
 
 	local skill = sgs.LuaViewAsSkill(spec.name, response_pattern, response_or_use, "", limit_mark)
-	if spec.frequency ~= nil then skill:setFrequency(spec.frequency) end
 
 	if spec.relate_to_place then
 		skill:setRelateToPlace(spec.relate_to_place)

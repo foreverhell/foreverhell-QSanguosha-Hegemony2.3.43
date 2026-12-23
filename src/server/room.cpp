@@ -33,6 +33,7 @@
 #include "json.h"
 #include "clientstruct.h"
 #include "roomthread.h"
+#include "lua-wrapper.h"
 
 #include <lua.hpp>
 #include <QStringList>
@@ -159,6 +160,7 @@ bool Room::notifyUpdateCard(ServerPlayer *player, int cardId, const Card *newCar
     val << newCard->getSkillName();
     val << newCard->objectName();
     val << JsonUtils::toJsonArray(newCard->getFlags());
+    val << newCard->isTransferable();
     doNotify(player, S_COMMAND_UPDATE_CARD, val);
     return true;
 }
@@ -168,6 +170,28 @@ bool Room::broadcastUpdateCard(const QList<ServerPlayer *> &players, int cardId,
     foreach (ServerPlayer *player, players)
         notifyUpdateCard(player, cardId, newCard);
     return true;
+}
+
+bool Room::setCardTransferable(int cardId, bool transferable)
+{
+    if (cardId < 0)
+        return false;
+    const Player::Place place = getCardPlace(cardId);
+    ServerPlayer *owner = getCardOwner(cardId);
+    if (place != Player::PlaceHand && place != Player::PlaceEquip && place != Player::PlaceJudge)
+        return false;
+    if (place == Player::PlaceHand && !owner)
+        return false;
+    WrappedCard *card = qobject_cast<WrappedCard *>(getCard(cardId));
+    if (!card)
+        return false;
+    if (card->isTransferable() == transferable)
+        return true;
+    card->setTransferable(transferable);
+    card->setModified(true);
+    if (place == Player::PlaceHand)
+        return notifyUpdateCard(owner, cardId, card);
+    return broadcastUpdateCard(getPlayers(), cardId, card);
 }
 
 bool Room::notifyResetCard(ServerPlayer *player, int cardId)
@@ -5424,8 +5448,11 @@ void Room::filterCards(ServerPlayer *player, QList<const Card *> cards, bool ref
             foreach (const FilterSkill *skill, filterSkills) {
                 Q_ASSERT(skill);
                 if (skill->viewFilter(cards[i], player)) {
-                    cards[i] = skill->viewAs(card);
-                    Q_ASSERT(cards[i] != NULL);
+                    const LuaFilterSkill *luaFilter = qobject_cast<const LuaFilterSkill *>(skill);
+                    const Card *filtered = luaFilter ? luaFilter->viewAs(card, player) : skill->viewAs(card);
+                    if (!filtered)
+                        continue;
+                    cards[i] = filtered;
                     converged = false;
                     cardChanged[i] = true;
                 }
