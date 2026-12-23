@@ -169,6 +169,7 @@ RoomScene::RoomScene(QMainWindow *main_window)
     miscellaneous_menu = new QMenu(main_window);
 
     // do signal-slot connections
+    connect(ClientInstance, &Client::card_updated, this, [this](int) { update(); });
     connect(ClientInstance, &Client::player_added, this, &RoomScene::addPlayer);
     connect(ClientInstance, &Client::player_removed, this, &RoomScene::removePlayer);
     connect(ClientInstance, &Client::generals_got, this, &RoomScene::chooseGeneral);

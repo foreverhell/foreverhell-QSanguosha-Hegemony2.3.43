@@ -329,7 +329,7 @@ void CardItem::setTransferable(const bool transferable)
         connect(_transferButton, &TransferButton::_activated, RoomSceneInstance, &RoomScene::onTransferButtonActivated);
         connect(_transferButton, &TransferButton::_deactivated, RoomSceneInstance, &RoomScene::onSkillDeactivated);
         connect(_transferButton, &TransferButton::enabledChanged, this, &CardItem::onTransferEnabledChanged);
-    } else if (!transferable) {
+    } else if (!transferable && _transferButton) {
         _transferButton->hide();
     }
 }

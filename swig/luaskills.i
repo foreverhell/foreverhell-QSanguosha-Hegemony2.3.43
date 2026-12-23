@@ -179,8 +179,6 @@ class LuaViewAsSkill: public ViewAsSkill {
 public:
     LuaViewAsSkill(const char *name, const char *response_pattern, bool response_or_use, const char *expand_pile, const char *limit_mark);
 
-    void setFrequency(Skill::Frequency value);
-
     void setGuhuoType(const char *type);
     
     virtual bool viewFilter(const QList<const Card *> &selected, const Card *to_select) const;
@@ -213,12 +211,14 @@ public:
     virtual bool viewFilter(const Card *to_select, ServerPlayer *player) const = 0;
 };
 
+%feature("notabstract") LuaFilterSkill;
 class LuaFilterSkill: public FilterSkill {
 public:
     LuaFilterSkill(const char *name);
 
     virtual bool viewFilter(const Card *to_select, ServerPlayer *player) const;
     virtual const Card *viewAs(const Card *originalCard) const;
+    const Card *viewAs(const Card *originalCard, ServerPlayer *player) const;
 
     LuaFunction view_filter;
     LuaFunction view_as;
@@ -1276,17 +1276,23 @@ int LuaAttackRangeSkill::getFixed(const Player *target, bool include_weapon) con
 
 const Card *LuaFilterSkill::viewAs(const Card *originalCard) const
 {
+    return viewAs(originalCard, NULL);
+}
+
+const Card *LuaFilterSkill::viewAs(const Card *originalCard, ServerPlayer *player) const
+{
     if (view_as == 0)
         return NULL;
 
-    lua_State *L = Sanguosha->getLuaState();
+    lua_State *L = player ? player->getRoom()->getLuaState() : Sanguosha->getLuaState();
 
     lua_rawgeti(L, LUA_REGISTRYINDEX, view_as);
 
     SWIG_NewPointerObj(L, this, SWIGTYPE_p_LuaFilterSkill, 0);
     SWIG_NewPointerObj(L, originalCard, SWIGTYPE_p_Card, 0);
+    SWIG_NewPointerObj(L, player, SWIGTYPE_p_ServerPlayer, 0);
 
-    int error = lua_pcall(L, 2, 1, 0);
+    int error = lua_pcall(L, 3, 1, 0);
     if (error) {
         Error(L);
         return NULL;

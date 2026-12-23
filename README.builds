@@ -188,11 +188,17 @@ the head general's first kingdom takes precedence. getKingdom() returns
 the general's first kingdom, getSecondKingdom() returns its second kingdom,
 and a player's getKingdom() returns the kingdom resolved for their pair.
 
-Pass frequency = sgs.Skill_Compulsory in the specification for
-sgs.CreateViewAsSkill, sgs.CreateOneCardViewAsSkill, or
-sgs.CreateZeroCardViewAsSkill to define a compulsory view-as skill.
-Its existing view filters, availability checks and view_as callback still
-control when and how a card can be converted.
+Use sgs.CreateFilterSkill for mandatory conversion of existing cards,
+such as changing a spade to a heart. The engine invokes
+view_filter(self, card, player) and view_as(self, card, player) when
+filtering cards in a room. Return the modified WrappedCard with the same
+effective ID from view_as. Existing two-argument view_as callbacks
+continue to work.
+
+Call room:setCardTransferable(cardId, true) to add the existing transfer
+mark to a physical card, or pass false to remove it. The room synchronizes
+hand cards only to their owner and broadcasts equipment and judging-area
+updates. Use rebuilt clients to display changes immediately.
 
 To build QSanguosha in Linux or using MinGW
 

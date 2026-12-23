@@ -139,8 +139,6 @@ class LuaViewAsSkill : public ViewAsSkill
 public:
     LuaViewAsSkill(const char *name, const char *response_pattern, bool response_or_use, const char *expand_pile, const char *limit_mark);
 
-    void setFrequency(Skill::Frequency value) { frequency = value; }
-
     inline void setGuhuoType(const char *type)
     {
         this->guhuo_type = type;
@@ -195,6 +193,7 @@ public:
 
     virtual bool viewFilter(const Card *to_select, ServerPlayer *player) const;
     virtual const Card *viewAs(const Card *originalCard) const;
+    const Card *viewAs(const Card *originalCard, ServerPlayer *player) const;
 
     LuaFunction view_filter;
     LuaFunction view_as;
