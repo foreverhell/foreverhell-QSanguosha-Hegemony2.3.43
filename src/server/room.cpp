@@ -425,7 +425,7 @@ void Room::killPlayer(ServerPlayer *victim, DamageStruct *reason)
             foreach (ServerPlayer *player, m_alivePlayers) {
                 QString role = player->getKingdom();
                 if (role == "god") {
-                    role = Sanguosha->getGeneral(getTag(player->objectName()).toStringList().at(0))->getKingdom();
+                    role = player->getKingdom();
                     role = HegemonyMode::GetMappedRole(role);
                     broadcastProperty(player, "role", role);
                 }
@@ -3405,7 +3405,11 @@ void Room::chooseGenerals(QList<ServerPlayer *> &to_assign, bool has_assign, boo
             _setPlayerGeneral(player, default_generals.last(), false);
         } else {
             QStringList generals = generalName.toString().split("+");
-            if (generals.length() != 2 || !_setPlayerGeneral(player, generals.first(), true)
+            const General *head = generals.length() == 2 ? Sanguosha->getGeneral(generals.first()) : NULL;
+            const General *deputy = generals.length() == 2 ? Sanguosha->getGeneral(generals.last()) : NULL;
+            if (!head || !deputy || (!is_scenario && !Config.FreeChoose
+                && (head == deputy || deputy->isLord() || head->sharedKingdom(deputy).isEmpty()))
+                || !_setPlayerGeneral(player, generals.first(), true)
                 || !_setPlayerGeneral(player, generals.last(), false)) {
                 QStringList default_generals = _chooseDefaultGenerals(player);
                 _setPlayerGeneral(player, default_generals.first(), true);
@@ -3424,9 +3428,14 @@ void Room::chooseGenerals(QList<ServerPlayer *> &to_assign, bool has_assign, boo
         QStringList names;
         if (player->getGeneral()) {
             QString name = player->getGeneralName();
-            QString role = HegemonyMode::GetMappedRole(player->getGeneral()->getKingdom());
+            QString kingdom = player->getGeneral()->sharedKingdom(player->getGeneral2());
+            if (kingdom.isEmpty())
+                kingdom = player->getGeneral()->getKingdom();
+            player->setKingdom(kingdom);
+            notifyProperty(player, player, "kingdom");
+            QString role = HegemonyMode::GetMappedRole(kingdom);
             if (role.isEmpty())
-                role = player->getGeneral()->getKingdom();
+                role = kingdom;
             names.append(name);
             player->setActualGeneral1Name(name);
             player->setRole(role);
@@ -6744,7 +6753,7 @@ QString Room::askForGeneral(ServerPlayer *player, const QStringList &generals, c
             bool good = false;
             foreach (QString name1, heros) {
                 foreach (QString name2, heros) {
-                    if (name1 != name2 && Sanguosha->getGeneral(name1)->getKingdom() == Sanguosha->getGeneral(name2)->getKingdom()) {
+                    if (name1 != name2 && !Sanguosha->getGeneral(name1)->sharedKingdom(Sanguosha->getGeneral(name2)).isEmpty()) {
                         default_choice = name1 + "+" + name2;
                         good = true;
                         break;

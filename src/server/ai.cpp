@@ -64,9 +64,9 @@ AI::Relation AI::GetRelationHegemony(const ServerPlayer *a, const ServerPlayer *
         b->getRoom()->getTag(b->objectName()).toStringList().first();
 
     Q_ASSERT(Sanguosha->getGeneral(aName) != NULL);
-    const QString aKingdom = Sanguosha->getGeneral(aName)->getKingdom();
+    const QString aKingdom = a->getKingdom();
     Q_ASSERT(Sanguosha->getGeneral(bName) != NULL);
-    const QString bKingdom = Sanguosha->getGeneral(bName)->getKingdom();
+    const QString bKingdom = b->getKingdom();
 
     qDebug() << aKingdom << bKingdom << aShown << bShown;
 

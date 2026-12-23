@@ -3,11 +3,23 @@
 # -------------------------------------------------
 TARGET = QSanguosha
 QT += network widgets
-!winrt:QT += declarative
+!winrt:qtHaveModule(declarative):QT += declarative
 TEMPLATE = app
 CONFIG += audio
+linux:!android: CONFIG += shadow_codegen
+win32-msvc*:contains(CONFIG, modern_windows): CONFIG += shadow_codegen
 
-CONFIG += c++11
+linux:!android {
+    CONFIG += c++17
+    # Avoid x86-64 GOT relaxation rewriting Qt meta-object data references.
+    equals(QT_ARCH, x86_64): QMAKE_LFLAGS += -Wl,--no-relax
+} else:win32-msvc*:contains(CONFIG, modern_windows) {
+    CONFIG += c++17
+    DESTDIR = $$OUT_PWD
+} else {
+    CONFIG += c++11
+    SOURCES += swig/sanguosha_wrap.cxx
+}
 
 CONFIG += lua
 #CONFIG += lua53
@@ -118,7 +130,6 @@ SOURCES += \
     src/util/detector.cpp \
     src/util/nativesocket.cpp \
     src/util/recorder.cpp \
-    swig/sanguosha_wrap.cxx \
     src/ui/guhuobox.cpp \
 	src/ui/cardchoosebox.cpp \   
     src/package/transformation.cpp \
@@ -294,7 +305,7 @@ macx{
 LIBS += -L.
 win32-msvc*{
     DEFINES += _CRT_SECURE_NO_WARNINGS
-    !contains(QMAKE_HOST.arch, x86_64) {
+    !equals(QT_ARCH, x86_64) {
         DEFINES += WIN32
         LIBS += -L"$$_PRO_FILE_PWD_/lib/win/x86"
     } else {
@@ -303,7 +314,7 @@ win32-msvc*{
     }
     CONFIG(debug, debug|release) {
         !winrt:INCLUDEPATH += include/vld
-    } else {
+    } else:!contains(CONFIG, modern_windows) {
         QMAKE_LFLAGS_RELEASE = $$QMAKE_LFLAGS_RELEASE_WITH_DEBUGINFO
         DEFINES += USE_BREAKPAD
 
@@ -530,7 +541,27 @@ CONFIG(opengl){
 
 TRANSLATIONS += builds/sanguosha.ts
 
-!build_pass{
+contains(CONFIG, shadow_codegen) {
+    isEmpty(SWIG): SWIG = swig
+    isEmpty(LRELEASE) {
+        LRELEASE = $$[QT_INSTALL_BINS]/lrelease
+        win32: LRELEASE = $${LRELEASE}.exe
+    }
+
+    SWIG_INPUT = $$PWD/swig/sanguosha.i
+    lua_bindings.input = SWIG_INPUT
+    lua_bindings.output = $$OUT_PWD/sanguosha_wrap.cxx
+    lua_bindings.commands = $$shell_quote($$SWIG) -c++ -lua -o ${QMAKE_FILE_OUT} ${QMAKE_FILE_IN}
+    lua_bindings.depends = $$files($$PWD/swig/*.i)
+    lua_bindings.variable_out = SOURCES
+    QMAKE_EXTRA_COMPILERS += lua_bindings
+
+    game_translation.input = TRANSLATIONS
+    game_translation.output = $$OUT_PWD/sanguosha.qm
+    game_translation.commands = $$shell_quote($$shell_path($$LRELEASE)) ${QMAKE_FILE_IN} -qm ${QMAKE_FILE_OUT}
+    game_translation.CONFIG += no_link target_predeps
+    QMAKE_EXTRA_COMPILERS += game_translation
+} else:!build_pass {
     system("lrelease $$_PRO_FILE_PWD_/builds/sanguosha.ts -qm $$_PRO_FILE_PWD_/sanguosha.qm")
 
     SWIG_bin = "swig"
@@ -547,6 +578,7 @@ OTHER_FILES += \
 
 CONFIG(debug, debug|release): LIBS += -lfreetype_D
 else:LIBS += -lfreetype
+win32-msvc*:contains(CONFIG, modern_windows): LIBS += -llegacy_stdio_definitions
 
 INCLUDEPATH += $$_PRO_FILE_PWD_/include/freetype
 DEPENDPATH += $$_PRO_FILE_PWD_/include/freetype

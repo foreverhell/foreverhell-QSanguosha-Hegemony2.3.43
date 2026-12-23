@@ -121,7 +121,7 @@ Engine::Engine()
 
     BanPair::loadBanPairs();
 
-    connect(qApp, &QApplication::aboutToQuit, this, &Engine::deleteLater);
+    connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &Engine::deleteLater);
 
     foreach (const Skill *skill, skills) {
         Skill *mutable_skill = const_cast<Skill *>(skill);

@@ -1,0 +1,46 @@
+name: Windows x64 build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up MSVC, Qt and SWIG
+        shell: pwsh
+        run: |
+          python -m pip install aqtinstall
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 -O "${{ runner.temp }}/qt"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          choco install swig --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "C:\ProgramData\chocolatey\bin" >> $env:GITHUB_PATH
+
+      - name: Build and deploy
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw "Visual Studio C++ tools were not found" }
+          Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          .\builds\build-windows.ps1 -QtDir "${{ runner.temp }}/qt/5.15.2/msvc2019_64"
+
+      - name: Upload Windows game
+        uses: actions/upload-artifact@v4
+        with:
+          name: QSanguosha-Windows-x64
+          path: build-windows-x64/game/
+          if-no-files-found: error

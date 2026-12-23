@@ -451,15 +451,15 @@ void ChooseGeneralBox::adjustItems()
     if (selected.length() == 2) {
         foreach(GeneralCardItem *card, items)
             card->setFrozen(true);
-        confirm->setEnabled(Sanguosha->getGeneral(selected.first()->objectName())->getKingdom()
-            == Sanguosha->getGeneral(selected.last()->objectName())->getKingdom());
+        confirm->setEnabled(!Sanguosha->getGeneral(selected.first()->objectName())
+            ->sharedKingdom(Sanguosha->getGeneral(selected.last()->objectName())).isEmpty());
     } else if (selected.length() == 1) {
         selected.first()->hideCompanion();
         const General *seleted_general = Sanguosha->getGeneral(selected.first()->objectName());
         foreach (GeneralCardItem *card, items) {
             const General *general = Sanguosha->getGeneral(card->objectName());
             if (BanPair::isBanned(seleted_general->objectName(), general->objectName())
-                || (general->getKingdom() != seleted_general->getKingdom() || general->isLord())) {
+                || general->sharedKingdom(seleted_general).isEmpty() || general->isLord()) {
                 if (!card->isFrozen())
                     card->setFrozen(true);
                 card->hideCompanion();
@@ -504,7 +504,7 @@ void ChooseGeneralBox::_initializeItems()
         int party = 0;
         bool has_lord = false;
         foreach (const General *other, generals) {
-            if (other->getKingdom() == general->getKingdom()) {
+            if (!general->sharedKingdom(other).isEmpty()) {
                 party++;
                 if (other != general && other->isLord())
                     has_lord = true;

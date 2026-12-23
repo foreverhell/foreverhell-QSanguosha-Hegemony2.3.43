@@ -571,6 +571,7 @@ function sgs.CreateViewAsSkill(spec)
 	local limit_mark = spec.limit_mark or ""
 
 	local skill = sgs.LuaViewAsSkill(spec.name, response_pattern, response_or_use, expand_pile, limit_mark)
+	if spec.frequency ~= nil then skill:setFrequency(spec.frequency) end
 
 	if type(spec.guhuo_type) == "string" and spec.guhuo_type ~= ""then
 		skill:setGuhuoType(spec.guhuo_type)
@@ -591,8 +592,8 @@ function sgs.CreateViewAsSkill(spec)
 	skill.enabled_at_response = spec.enabled_at_response
 	skill.enabled_at_nullification = spec.enabled_at_nullification
 	skill.in_pile = spec.in_pile
-	skill.vs_card_names = spec.vs_card_names
-	skill.enabled_to_vs_card = spec.enabled_to_vs_card
+	if spec.vs_card_names then skill.vs_card_names = spec.vs_card_names end
+	if spec.enabled_to_vs_card then skill.enabled_to_vs_card = spec.enabled_to_vs_card end
 
 	return skill
 end
@@ -608,6 +609,7 @@ function sgs.CreateOneCardViewAsSkill(spec)
 	local limit_mark = spec.limit_mark or ""
 
 	local skill = sgs.LuaViewAsSkill(spec.name, response_pattern, response_or_use, expand_pile, limit_mark)
+	if spec.frequency ~= nil then skill:setFrequency(spec.frequency) end
 
 	if spec.relate_to_place then
 		skill:setRelateToPlace(spec.relate_to_place)
@@ -637,8 +639,8 @@ function sgs.CreateOneCardViewAsSkill(spec)
 	skill.enabled_at_response = spec.enabled_at_response
 	skill.enabled_at_nullification = spec.enabled_at_nullification
 	skill.in_pile = spec.in_pile
-	skill.vs_card_names = spec.vs_card_names
-	skill.enabled_to_vs_card = spec.enabled_to_vs_card
+	if spec.vs_card_names then skill.vs_card_names = spec.vs_card_names end
+	if spec.enabled_to_vs_card then skill.enabled_to_vs_card = spec.enabled_to_vs_card end
 
 	if type(spec.guhuo_type) == "string" and spec.guhuo_type ~= ""then
 		skill:setGuhuoType(spec.guhuo_type)
@@ -655,12 +657,14 @@ function sgs.CreateZeroCardViewAsSkill(spec)
 	local limit_mark = spec.limit_mark or ""
 
 	local skill = sgs.LuaViewAsSkill(spec.name, response_pattern, response_or_use, "", limit_mark)
+	if spec.frequency ~= nil then skill:setFrequency(spec.frequency) end
 
 	if spec.relate_to_place then
 		skill:setRelateToPlace(spec.relate_to_place)
 	end
 
 	function skill:view_as(cards)
+		if type(cards) == "number" then return nil end
 		if #cards > 0 then return nil end
 		return spec.view_as(self)
 	end
@@ -673,8 +677,8 @@ function sgs.CreateZeroCardViewAsSkill(spec)
 	skill.enabled_at_response = spec.enabled_at_response
 	skill.enabled_at_nullification = spec.enabled_at_nullification
 	skill.in_pile = spec.in_pile
-	skill.vs_card_names = spec.vs_card_names
-	skill.enabled_to_vs_card = spec.enabled_to_vs_card
+	if spec.vs_card_names then skill.vs_card_names = spec.vs_card_names end
+	if spec.enabled_to_vs_card then skill.enabled_to_vs_card = spec.enabled_to_vs_card end
 
 	if type(spec.guhuo_type) == "string" and spec.guhuo_type ~= ""then
 		skill:setGuhuoType(spec.guhuo_type)

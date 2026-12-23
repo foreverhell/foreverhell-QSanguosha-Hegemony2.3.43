@@ -425,7 +425,7 @@ QStringList ServerPlayer::getSelected() const
 QString ServerPlayer::findReasonable(const QStringList &generals, bool no_unreasonable)
 {
     foreach (const QString &name, generals) {
-        if (getGeneral() && getGeneral()->getKingdom() != Sanguosha->getGeneral(name)->getKingdom())
+        if (getGeneral() && getGeneral()->sharedKingdom(Sanguosha->getGeneral(name)).isEmpty())
             continue;
         return name;
     }

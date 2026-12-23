@@ -51,6 +51,9 @@ public:
     // property getters/setters
     int getDoubleMaxHp() const;
     QString getKingdom() const;
+    QString getSecondKingdom() const;
+    void setSecondKingdom(const QString &kingdom);
+    QString sharedKingdom(const General *other) const;
     bool isMale() const;
     bool isFemale() const;
     bool isNeuter() const;
@@ -104,6 +107,7 @@ public slots:
 
 private:
     QString kingdom;
+    QString second_kingdom;
     int double_max_hp;
     Gender gender;
     bool lord;

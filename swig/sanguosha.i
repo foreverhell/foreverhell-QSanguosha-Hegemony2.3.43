@@ -70,6 +70,11 @@ public:
     void deleteLater();
 };
 
+// The package owns its General children from construction.
+%typemap(out) General * {
+    SWIG_NewPointerObj(L, $1, $descriptor, 0);
+    SWIG_arg++;
+}
 class General: public QObject {
 public:
     explicit General(Package *package, const char *name, const char *kingdom, int double_max_hp = 4, bool male = true, bool hidden = false, bool never_shown = false);
@@ -77,6 +82,9 @@ public:
     // property getters/setters
     int getDoubleMaxHp() const;
     QString getKingdom() const;
+    QString getSecondKingdom() const;
+    void setSecondKingdom(const char *kingdom);
+    QString sharedKingdom(const General *other) const;
     bool isMale() const;
     bool isFemale() const;
     bool isNeuter() const;
@@ -91,7 +99,9 @@ public:
     Gender getGender() const;
     void setGender(Gender gender);
 
+    %apply SWIGTYPE *DISOWN { Skill *skill };
     void addSkill(Skill *skill);
+    %clear Skill *skill;
     void addSkill(const char *skill_name);
     bool hasSkill(const char *skill_name) const;
     QList<const Skill *> getSkillList(bool relate_to_place = false, bool head_only = true) const;
@@ -1193,7 +1203,9 @@ public:
     QString translate(const char *toTranslate) const;
     QString translate(const char *toTranslate, const char *defaultValue) const;
 
+    %apply SWIGTYPE *DISOWN { Package *package };
     void addPackage(Package *package);
+    %clear Package *package;
     void addBanPackage(const char *package_name);
     QStringList getBanPackages() const;
     Card *cloneCard(const Card *card) const;

@@ -59,6 +59,28 @@ QString General::getKingdom() const
     return kingdom;
 }
 
+QString General::getSecondKingdom() const
+{
+    return second_kingdom;
+}
+
+void General::setSecondKingdom(const QString &value)
+{
+    second_kingdom = value == kingdom ? QString() : value;
+}
+
+QString General::sharedKingdom(const General *other) const
+{
+    if (!other)
+        return QString();
+    if (kingdom == other->kingdom || kingdom == other->second_kingdom)
+        return kingdom;
+    if (!second_kingdom.isEmpty()
+        && (second_kingdom == other->kingdom || second_kingdom == other->second_kingdom))
+        return second_kingdom;
+    return QString();
+}
+
 bool General::isMale() const
 {
     return gender == Male;
@@ -332,7 +354,7 @@ bool General::isCompanionWith(const QString &name) const
 {
     const General *other = Sanguosha->getGeneral(name);
     Q_ASSERT(other);
-    if (kingdom != other->kingdom)
+    if (sharedKingdom(other).isEmpty())
         return false;
     return lord || other->lord || companions.contains(name)
         || other->companions.contains(objectName());

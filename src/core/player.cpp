@@ -1935,7 +1935,9 @@ bool Player::willBeFriendWith(const Player *player) const
     if (!player->hasShownOneGeneral())
         return false;
     if (!hasShownOneGeneral()) {
-        QString kingdom = getActualGeneral1()->getKingdom();
+        QString kingdom = getActualGeneral1()->sharedKingdom(getActualGeneral2());
+        if (kingdom.isEmpty())
+            kingdom = getActualGeneral1()->getKingdom();
         int i = 1;
         bool has_lord = isAlive() && isLord();
 

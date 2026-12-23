@@ -220,8 +220,8 @@ void GeneralSelector::calculateDeputyValue(const ServerPlayer *player, const QSt
             const General *general1 = Sanguosha->getGeneral(first);
             const General *general2 = Sanguosha->getGeneral(second);
             Q_ASSERT(general1 && general2);
-            QString kingdom = general1->getKingdom();
-            if (general2->getKingdom() != kingdom || general2->isLord()) continue;
+            QString kingdom = general1->sharedKingdom(general2);
+            if (kingdom.isEmpty() || general2->isLord()) continue;
             const int general2_value = m_singleGeneralTable.value(second, 0);
             int v = m_singleGeneralTable.value(first, 0) + general2_value;
 

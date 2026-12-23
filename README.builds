@@ -139,6 +139,61 @@ if you see all the non-system libraries is in @executable_path, it should succee
 
 9. Double-click QSanguosha.app folder and have fun!
 
+Linux x86_64 (Qt 5 and GCC)
+
+Use Qt 5.15 with qmake, Widgets, Network and lrelease, SWIG 4, GNU make,
+an OpenGL development library (e.g. libgl-dev on Debian/Ubuntu), and a GCC
+toolchain with C++17 support. For an isolated GCC 14 installation:
+
+    conda create -n qsg-gcc14 --override-channels -c conda-forge gxx_linux-64=14
+    conda activate qsg-gcc14
+
+Make the Qt 5 qmake and SWIG available on PATH. From the source directory:
+
+    src="$PWD"
+    mkdir -p build-linux
+    cd build-linux
+    qmake "$src/QSanguosha.pro" CONFIG+=release \
+        "QMAKE_CC=$CC" "QMAKE_CXX=$CXX" "QMAKE_LINK=$CXX"
+    make -j4
+
+For system GCC 14, use gcc-14 for QMAKE_CC and g++-14 for QMAKE_CXX
+and QMAKE_LINK. Set SWIG or LRELEASE on the qmake command line to select
+a different executable. Use a fresh build directory when switching compilers.
+The bundled Linux x86_64 FMOD and FreeType libraries are used by default.
+The generated Lua binding and sanguosha.qm are written to the build directory.
+
+Run from the source directory so the game finds its assets. If using an
+isolated compiler or Qt installation, make its libraries available to the
+dynamic loader (for example via LD_LIBRARY_PATH). The Linux executable loads
+the generated translation from its own directory when available.
+
+    cd "$src"
+    ./build-linux/QSanguosha
+    ./build-linux/QSanguosha -server
+
+The Linux make wrapper also delegates to qmake and builds in a directory
+ending in _build next to the source directory. Use the commands above
+to select a compiler explicitly and choose the build directory.
+
+The instructions below describe the older Linux / MinGW workflows.
+
+Lua extensions on the rebuilt engine
+
+    local general = sgs.General(extension, "sample", "wei", 4)
+    general:setSecondKingdom("shu")
+
+Hegemony pairs generals that share a kingdom. If both kingdoms match,
+the head general's first kingdom takes precedence. getKingdom() returns
+the general's first kingdom, getSecondKingdom() returns its second kingdom,
+and a player's getKingdom() returns the kingdom resolved for their pair.
+
+Pass frequency = sgs.Skill_Compulsory in the specification for
+sgs.CreateViewAsSkill, sgs.CreateOneCardViewAsSkill, or
+sgs.CreateZeroCardViewAsSkill to define a compulsory view-as skill.
+Its existing view filters, availability checks and view_as callback still
+control when and how a card can be converted.
+
 To build QSanguosha in Linux or using MinGW
 
 1. Download and install the libraries and Qt Creator from Qt offical website or software sources, make sure the version of Qt libraries is 5.3.1.
@@ -237,3 +292,19 @@ Notice: Android version is still not fully supported.
 8. (optional) Add the Chinese language pack.
    run lrelease QSanguosha.pro
    copy ~/builds/sanguosha.qm and ~/qt_zh_CN.qm into Android/data/org.qsgsrara.qsanguosha mentioned in step 7.
+
+Windows x64 with Visual Studio 2022 and Qt 5
+
+On GitHub, open Actions > Windows x64 build > Run workflow. The workflow
+builds the checked-out revision on a Windows runner and uploads the
+QSanguosha-Windows-x64 artifact with the executable and runtime files.
+
+Install the Visual Studio C++ desktop tools, Qt 5.15.2 for MSVC x64,
+and SWIG 4. Open an x64 Visual Studio Developer PowerShell and put
+swig.exe on PATH. From the repository root:
+
+    .\builds\build-windows.ps1 -QtDir C:\Qt\5.15.2\msvc2019_64
+
+The script builds the current source and deploys the runtime under
+build-windows-x64\game. Start QSanguosha.exe from that directory.
+Place any Lua extensions you want to test under game\extensions.

@@ -956,7 +956,7 @@ QString GameRule::getWinner(ServerPlayer *victim) const
                     break;// if either shown but not friend, hehe.
                 }
                 if (!p->hasShownOneGeneral() && !p2->hasShownOneGeneral()) {
-                    if (p->getActualGeneral1()->getKingdom() != p2->getActualGeneral1()->getKingdom()) {
+                    if (p->getKingdom() != p2->getKingdom()) {
                         has_diff_kingdoms = true;
                         break;  // if neither shown and not friend, hehe.
                     }
@@ -971,7 +971,7 @@ QString GameRule::getWinner(ServerPlayer *victim) const
             foreach(ServerPlayer *p, room->getPlayers())
                 if (p->isLord() || p->getActualGeneral1()->isLord())
                     if (p->isAlive())
-                        lords << p->getActualGeneral1()->getKingdom();
+                        lords << p->getKingdom();
             foreach (ServerPlayer *p, room->getPlayers()) {
                 QString kingdom;
                 if (p->hasShownOneGeneral())
@@ -980,7 +980,7 @@ QString GameRule::getWinner(ServerPlayer *victim) const
                     return QString(); // if hasLord() and there are someone haven't shown its kingdom, it means this one could kill
                 // the lord to become careerist.
                 else
-                    kingdom = p->getActualGeneral1()->getKingdom();
+                    kingdom = p->getKingdom();
                 if (lords.contains(kingdom)) continue;
                 if (room->getLord(kingdom, true) && room->getLord(kingdom, true)->isDead())
                     kingdoms[kingdom] += 10;

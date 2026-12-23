@@ -54,7 +54,7 @@ Settings::Settings()
 {
     Q_ASSERT(SettingsInstance == NULL);
     SettingsInstance = this;
-    connect(qApp, &QApplication::aboutToQuit, this, &Settings::deleteLater);
+    connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &Settings::deleteLater);
 }
 
 void Settings::init()
