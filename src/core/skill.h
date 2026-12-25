@@ -51,6 +51,7 @@ public:
     explicit Skill(const QString &name, Frequency frequent = NotFrequent);
     bool isLordSkill() const;
     bool isAttachedLordSkill() const;
+    QString getRelatePlace() const;
     QString getDescription(bool inToolTip = true, bool in_game = false) const;
     QString getNotice(int index) const;
     bool isVisible() const;
@@ -68,7 +69,14 @@ public:
     QStringList getSources() const;
 
     virtual bool canPreshow() const;
+    virtual bool canShowInPlay() const;
     virtual bool relateToPlace(bool head = true) const;
+    virtual bool relateToKingdom(const QString &kingdom) const;
+
+    virtual bool isEquipskill() const;
+
+    virtual bool buttonVisible(const QString &button_name = QString()) const;
+    virtual bool buttonEnabled(const QString &button_name = QString()) const;
 
     //for LUA
     inline void setRelateToPlace(const char *rtp)
@@ -76,10 +84,17 @@ public:
         relate_to_place = rtp;
     }
 
+    //for LUA
+    inline void setAttachedKingdom(const char *rtp)
+    {
+        attached_kingdom = rtp;
+    }
+
 protected:
     Frequency frequency;
     QString limit_mark;
     QString relate_to_place;
+    QString attached_kingdom;
     bool attached_lord_skill;
 
 private:
@@ -110,6 +125,11 @@ public:
         return response_or_use;
     }
     virtual QString getExpandPile() const;
+
+    virtual QList<int> getExpandCards() const;
+
+    virtual QStringList getViewAsCardNames(const QList<const Card *> &selected = QList<const Card *>()) const;
+    virtual bool isEnabledtoViewAsCard(const QString &button_name = QString(), const QList<const Card *> &selected = QList<const Card *>()) const;
 
 protected:
     QString response_pattern;
@@ -319,22 +339,6 @@ public:
     DistanceSkill(const QString &name);
 
     virtual int getCorrect(const Player *from, const Player *to) const = 0;
-    const ViewAsSkill *getViewAsSkill() const;
-
-protected:
-    const ViewAsSkill *view_as_skill;
-};
-
-class ShowDistanceSkill : public ZeroCardViewAsSkill
-{
-    Q_OBJECT
-
-public:
-
-    ShowDistanceSkill(const QString &name);
-
-    const Card *viewAs() const;
-    virtual bool isEnabledAtPlay(const Player *player) const;
 };
 
 class MaxCardsSkill : public Skill
@@ -344,8 +348,8 @@ class MaxCardsSkill : public Skill
 public:
     MaxCardsSkill(const QString &name);
 
-    virtual int getExtra(const ServerPlayer *target, MaxCardsType::MaxCardsCount type = MaxCardsType::Max) const;
-    virtual int getFixed(const ServerPlayer *target, MaxCardsType::MaxCardsCount type = MaxCardsType::Max) const;
+    virtual int getExtra(const Player *target) const;
+    virtual int getFixed(const Player *target) const;
 };
 
 class TargetModSkill : public Skill
@@ -364,8 +368,8 @@ public:
     TargetModSkill(const QString &name);
     virtual QString getPattern() const;
 
-    virtual int getResidueNum(const Player *from, const Card *card) const;
-    virtual int getDistanceLimit(const Player *from, const Card *card) const;
+    virtual int getResidueNum(const Player *from, const Card *card, const Player *to) const;
+    virtual int getDistanceLimit(const Player *from, const Card *card, const Player *to) const;
     virtual int getExtraTargetNum(const Player *from, const Card *card) const;
 
 protected:
@@ -379,10 +383,20 @@ class SlashNoDistanceLimitSkill : public TargetModSkill
 public:
     SlashNoDistanceLimitSkill(const QString &skill_name);
 
-    virtual int getDistanceLimit(const Player *from, const Card *card) const;
+    virtual int getDistanceLimit(const Player *from, const Card *card, const Player *to) const;
 
 protected:
     QString name;
+};
+
+class InvaliditySkill : public Skill
+{
+    Q_OBJECT
+
+public:
+    InvaliditySkill(const QString &skill_name);
+
+    virtual bool isSkillValid(const Player *player, const Skill *skill) const = 0;
 };
 
 class AttackRangeSkill : public Skill
@@ -420,6 +434,7 @@ class DetachEffectSkill : public TriggerSkill
 public:
     DetachEffectSkill(const QString &skillname, const QString &pilename = QString());
 
+    virtual QString getPileName() const;
     virtual QStringList triggerable(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data, ServerPlayer * &ask_who) const;
     virtual bool effect(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data, ServerPlayer *ask_who = NULL) const;
     virtual void onSkillDetached(Room *room, ServerPlayer *player, QVariant &data) const;

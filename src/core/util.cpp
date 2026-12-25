@@ -24,8 +24,6 @@
 #include <QVariant>
 #include <QStringList>
 #include <QMessageBox>
-#include <QApplication>
-#include <QDebug>
 
 extern "C" {
     int luaopen_sgs(lua_State *);
@@ -97,10 +95,7 @@ void DoLuaScript(lua_State *L, const char *script)
     int error = luaL_dofile(L, script);
     if (error) {
         QString error_msg = lua_tostring(L, -1);
-        if (qobject_cast<QApplication *>(QCoreApplication::instance()))
-            QMessageBox::critical(NULL, QObject::tr("Lua script error"), error_msg);
-        else
-            qCritical().noquote() << script << ":" << error_msg;
+        QMessageBox::critical(NULL, QObject::tr("Lua script error"), error_msg);
         exit(1);
     }
 }

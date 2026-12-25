@@ -124,8 +124,6 @@ void QSanUiUtils::QSanFreeTypeFont::quit()
 
 QString QSanUiUtils::QSanFreeTypeFont::resolveFont(const QString &fontName)
 {
-    if (fontName.isEmpty())
-        return QString();
     QString result;
     if (QFile::exists(fontName))
         result = fontName;
@@ -148,18 +146,6 @@ QString QSanUiUtils::QSanFreeTypeFont::resolveFont(const QString &fontName)
                 }
             }
         }
-        if (result.isEmpty()) {
-            const QStringList files = QDir("font").entryList(QDir::Files);
-            for (const QString &file : files) {
-                for (const QString &ext : extsToTry) {
-                    if (file.compare(fontName + "." + ext, Qt::CaseInsensitive) == 0)
-                        return QDir("font").filePath(file);
-                }
-            }
-        }
-        if (result.isEmpty() && fontName.compare("SimSun", Qt::CaseInsensitive) == 0
-            && QFile::exists("font/DroidSansFallback.ttf"))
-            result = "font/DroidSansFallback.ttf";
     }
     return result;
 }

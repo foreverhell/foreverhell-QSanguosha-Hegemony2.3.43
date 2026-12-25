@@ -43,6 +43,7 @@ void CardItem::_initialize()
     _m_height = G_COMMON_LAYOUT.m_cardNormalHeight;
     _m_showFootnote = true;
     m_isSelected = false;
+    m_isChosen = false;
     _m_isUnknownGeneral = false;
     auto_back = true;
     frozen = false;
@@ -54,6 +55,7 @@ void CardItem::_initialize()
     _transferButton = NULL;
     _transferable = false;
     _skinId = 0;
+    m_isHovered = false;
 }
 
 CardItem::CardItem(const Card *card)
@@ -84,12 +86,10 @@ void CardItem::setCard(const Card *card)
             m_cardId = Card::S_UNKNOWN_CARD_ID;
             Vcard = card;
             setObjectName(card->objectName());
-            for (int i = 0; i <= Sanguosha->getCardCount() - 1; i++) {
-                if (Sanguosha->getEngineCard(i)->objectName() == card->objectName()) {
-                    setToolTip(Sanguosha->getEngineCard(i)->getDescription());
-                    break;
-                }
-            }
+
+            setToolTip(Sanguosha->translate(card->getDescription()));
+
+
         } else {
             m_cardId = card->getId();
             const Card *engineCard = Sanguosha->getEngineCard(m_cardId);
@@ -140,6 +140,10 @@ void CardItem::onTransferEnabledChanged()
 
 const Card *CardItem::getCard() const
 {
+    if (m_cardId != Card::S_UNKNOWN_CARD_ID)
+        return Sanguosha->getCard(m_cardId);
+    if (Vcard)
+        return Vcard;
     return Sanguosha->getCard(m_cardId);
 }
 
@@ -193,7 +197,7 @@ QAbstractAnimation *CardItem::getGoBackAnimation(bool doFade, bool smoothTransit
         if (!smoothTransition) {
             disappear->setKeyValueAt(0.2, middleOpacity);
             disappear->setKeyValueAt(0.8, middleOpacity);
-            disappear->setDuration(duration);
+            disappear->setDuration(duration+200);
         }
 
         group->addAnimation(goback);
@@ -236,6 +240,16 @@ void CardItem::showAvatar(const General *general, const QString card_name)
 void CardItem::hideAvatar()
 {
     _m_avatarName = QString();
+}
+
+void CardItem::showSmallCard(const QString &card_name)
+{
+    _m_smallCardName = card_name;;
+}
+
+void CardItem::hideSmallCard()
+{
+    _m_smallCardName = QString();
 }
 
 void CardItem::setAutoBack(bool auto_back)
@@ -361,6 +375,8 @@ void CardItem::mouseReleaseEvent(QGraphicsSceneMouseEvent *mouseEvent)
     if (auto_back) {
         goBack(true, false);
     }
+
+    update();
 }
 
 void CardItem::mouseMoveEvent(QGraphicsSceneMouseEvent *mouseEvent)
@@ -387,7 +403,8 @@ void CardItem::mouseDoubleClickEvent(QGraphicsSceneMouseEvent *event)
 
 void CardItem::hoverEnterEvent(QGraphicsSceneHoverEvent *)
 {
-    if (_transferable && _transferButton->isEnabled())
+    m_isHovered = true;
+    if (_transferable && _transferButton->isEnabled() && !RoomSceneInstance->getDasboard()->currentSkill())
         _transferButton->show();
     emit enter_hover();
     emit hoverChanged(true);
@@ -395,6 +412,7 @@ void CardItem::hoverEnterEvent(QGraphicsSceneHoverEvent *)
 
 void CardItem::hoverLeaveEvent(QGraphicsSceneHoverEvent *)
 {
+    m_isHovered = false;
     if (_transferButton)
         _transferButton->hide();
     emit leave_hover();
@@ -411,7 +429,10 @@ void CardItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
 
     if (frozen || !isEnabled()) {
         painter->fillRect(G_COMMON_LAYOUT.m_cardMainArea, QColor(100, 100, 100, 255 * opacity()));
-        painter->setOpacity(0.7 * opacity());
+        if (Vcard && Vcard->getSkillName() == "guhuo")
+            painter->setOpacity(0.4 * opacity());
+        else
+            painter->setOpacity(0.7 * opacity());
     }
 
     const Card *card = Sanguosha->getEngineCard(m_cardId);
@@ -422,8 +443,11 @@ void CardItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
                 G_ROOM_SKIN.getCardMainPixmap(objectName()));
         }
         else if (card || objectName() == "unknown") {
+            QString card_name = objectName();
+            if (RoomSceneInstance->battle_started && card && card->isKindOf("Peach"))
+                card_name = "aozhan";
             painter->drawPixmap(G_COMMON_LAYOUT.m_cardMainArea,
-                G_ROOM_SKIN.getCardMainPixmap(objectName()));
+                G_ROOM_SKIN.getCardMainPixmap(card_name));
         } else {
             painter->drawPixmap(G_COMMON_LAYOUT.m_cardMainArea,
                 G_ROOM_SKIN.getGeneralCardPixmap(objectName(), _skinId));
@@ -439,20 +463,28 @@ void CardItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
             painter->drawPixmap(G_COMMON_LAYOUT.m_cardTransferableIconArea,
             G_ROOM_SKIN.getPixmap(QSanRoomSkin::S_SKIN_KEY_CARD_TRANSFERABLE_ICON));
 
-        QRect rect = G_COMMON_LAYOUT.m_cardFootnoteArea;
-        // Deal with stupid QT...
-        if (_m_showFootnote)
-            painter->drawImage(rect, _m_footnoteImage);
     } else if (Vcard != NULL && Vcard->isVirtualCard()) {
-        painter->drawPixmap(G_COMMON_LAYOUT.m_cardSuitArea, G_ROOM_SKIN.getCardSuitPixmap(Vcard->getSuit()));
+        if (Vcard->isKindOf("SkillCard"))
+            painter->drawPixmap(G_COMMON_LAYOUT.m_cardMainArea, G_ROOM_SKIN.getCardMainPixmap(Vcard->getClassName()));
+        else {
+            painter->drawPixmap(G_COMMON_LAYOUT.m_cardMainArea, G_ROOM_SKIN.getCardMainPixmap(Vcard->objectName()));
 
-        if (Vcard->getNumber() > 0)
-            painter->drawPixmap(G_COMMON_LAYOUT.m_cardNumberArea, G_ROOM_SKIN.getCardNumberPixmap(Vcard->getNumber(), !Vcard->isRed()));
+            if (Vcard->getSuit() != Card::NoSuit || Vcard->subcardsLength() > 0)
+                painter->drawPixmap(G_COMMON_LAYOUT.m_cardSuitArea, G_ROOM_SKIN.getCardSuitPixmap(Vcard->getSuit()));
 
-        if (Vcard->isTransferable())
-            painter->drawPixmap(G_COMMON_LAYOUT.m_cardTransferableIconArea,
-            G_ROOM_SKIN.getPixmap(QSanRoomSkin::S_SKIN_KEY_CARD_TRANSFERABLE_ICON));
+            if (Vcard->getNumber() > 0)
+                painter->drawPixmap(G_COMMON_LAYOUT.m_cardNumberArea, G_ROOM_SKIN.getCardNumberPixmap(Vcard->getNumber(), !Vcard->isRed()));
+
+            if (Vcard->isTransferable())
+                painter->drawPixmap(G_COMMON_LAYOUT.m_cardTransferableIconArea,
+                G_ROOM_SKIN.getPixmap(QSanRoomSkin::S_SKIN_KEY_CARD_TRANSFERABLE_ICON));
+        }
     }
+
+    QRect rect = G_COMMON_LAYOUT.m_cardFootnoteArea;
+    // Deal with stupid QT...
+    if (_m_showFootnote)
+        painter->drawImage(rect, _m_footnoteImage);
 
     if (!_m_avatarName.isEmpty()) {
         QStringList names = _m_avatarName.split(":");
@@ -469,6 +501,16 @@ void CardItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidge
             rect.setHeight(15);
             font.paintText(painter, rect, Qt::AlignHCenter, card_name);
         }
+    }
+
+    if (!_m_smallCardName.isEmpty()) {
+        QPixmap chartlet = G_ROOM_SKIN.getPixmap(QSanRoomSkin::S_SKIN_KEY_CARD_ITEM_SMALL_CARDS, _m_smallCardName);
+        painter->drawPixmap(boundingRect().center().x() - chartlet.width() / 2 + 2, boundingRect().center().y() - chartlet.height() / 2, chartlet);
+    }
+
+    if (m_isChosen) {
+        QPixmap chartlet = G_ROOM_SKIN.getPixmap(QSanRoomSkin::S_SKIN_KEY_CARD_ITEM_CHECK);
+        painter->drawPixmap(boundingRect().center().x() - chartlet.width() / 2, boundingRect().bottom() - chartlet.height() - 10, chartlet);
     }
 }
 

@@ -54,7 +54,7 @@ Settings::Settings()
 {
     Q_ASSERT(SettingsInstance == NULL);
     SettingsInstance = this;
-    connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &Settings::deleteLater);
+    connect(qApp, &QApplication::aboutToQuit, this, &Settings::deleteLater);
 }
 
 void Settings::init()
@@ -108,6 +108,8 @@ void Settings::init()
     ServerPort = value("ServerPort", 9527u).toUInt();
     DisableLua = value("DisableLua", false).toBool();
     RewardTheFirstShowingPlayer = value("RewardTheFirstShowingPlayer", false).toBool();
+    BattleRoyalMode = true;
+    ViewNextPlayerDeputyGeneral = value("ViewNextPlayerDeputyGeneral", false).toBool();
 
 #ifdef Q_OS_WIN32
     UserName = value("UserName", qgetenv("USERNAME")).toString();
@@ -161,7 +163,7 @@ void Settings::init()
 
     QStringList forbid_packages = value("ForbidPackages").toStringList();
     if (forbid_packages.isEmpty()) {
-        forbid_packages << "test" << "jiange-defense";
+        forbid_packages << "test" << "jiange-defense" << "lord_ex_card";
         setValue("ForbidPackages", forbid_packages);
     }
 }

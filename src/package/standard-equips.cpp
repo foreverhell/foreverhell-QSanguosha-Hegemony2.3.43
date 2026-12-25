@@ -25,24 +25,6 @@
 #include "client.h"
 #include "engine.h"
 
-SixDragons::SixDragons(Card::Suit suit, int number)
-    : Horse(suit, number, 1)
-{
-    setObjectName("SixDragons");
-}
-
-QString SixDragons::getSubtype() const
-{
-    return "defensive_horse";
-}
-
-PowerEquipPackage::PowerEquipPackage() : Package("power_equip", CardPack)
-{
-    (new SixDragons)->setParent(this);
-}
-
-ADD_PACKAGE(PowerEquip)
-
 Crossbow::Crossbow(Suit suit, int number)
     : Weapon(suit, number, 1)
 {
@@ -64,13 +46,9 @@ public:
             return QStringList();
 
         if (use.card != NULL && use.card->isKindOf("Slash")) {
-            QStringList targets;
-            foreach (ServerPlayer *to, use.to) {
-                if (genderDiff(player, to))
-                    targets << to->objectName();
-            }
-            if (!targets.isEmpty())
-                return QStringList(objectName() + "->" + targets.join("+"));
+            ServerPlayer *target = use.to.at(use.index);
+            if (target != NULL && genderDiff(player, target))
+                return QStringList(objectName() + "->" + target->objectName());
         }
         return QStringList();
     }
@@ -128,11 +106,9 @@ public:
             return QStringList();
 
         if (use.card != NULL && use.card->isKindOf("Slash")) {
-            QStringList targets;
-            foreach(ServerPlayer *to, use.to)
-                targets << to->objectName();
-            if (!targets.isEmpty())
-                return QStringList(objectName() + "->" + targets.join("+"));
+            ServerPlayer *target = use.to.at(use.index);
+            if (target != NULL)
+                return QStringList(objectName() + "->" + target->objectName());
         }
         return QStringList();
     }
@@ -278,9 +254,10 @@ public:
             && damage.to->getMark("Equips_of_Others_Nullified_to_You") == 0) {
             if (damage.to->getDefensiveHorse() && damage.from->canDiscard(damage.to, damage.to->getDefensiveHorse()->getEffectiveId()))
                 horses << "dhorse";
-            if (damage.to->getOffensiveHorse() && damage.to->getOffensiveHorse() != damage.to->getDefensiveHorse()
-                && damage.from->canDiscard(damage.to, damage.to->getOffensiveHorse()->getEffectiveId()))
+            if (damage.to->getOffensiveHorse() && damage.from->canDiscard(damage.to, damage.to->getOffensiveHorse()->getEffectiveId()))
                 horses << "ohorse";
+            if (damage.to->getSpecialHorse() && damage.from->canDiscard(damage.to, damage.to->getSpecialHorse()->getEffectiveId()))
+                horses << "shorse";
 
             if (horses.isEmpty())
                 return false;
@@ -297,6 +274,8 @@ public:
                 room->throwCard(damage.to->getDefensiveHorse(), damage.to, damage.from);
             else if (horse_type == "ohorse")
                 room->throwCard(damage.to->getOffensiveHorse(), damage.to, damage.from);
+            else if (horse_type == "shorse")
+                room->throwCard(damage.to->getSpecialHorse(), damage.to, damage.from);
         }
 
         return false;
@@ -317,10 +296,23 @@ public:
         events << CardAsked;
     }
 
-    virtual QStringList triggerable(TriggerEvent, Room *, ServerPlayer *player, QVariant &data, ServerPlayer* &) const
+    virtual QStringList triggerable(TriggerEvent, Room *room, ServerPlayer *player, QVariant &data, ServerPlayer* &) const
     {
         if (!ArmorSkill::triggerable(player)) return QStringList();
-        QString asked = data.toStringList().first();
+
+        QStringList data_list = data.toStringList();
+
+        if (data_list.length() != 2) return QStringList();
+
+        QString asked = data_list.first();
+        QString prompt = data_list.last();
+
+        QStringList prompt_list = prompt.split(":");
+        if (prompt_list.length() > 1) {
+            ServerPlayer *source = room->findPlayerbyobjectName(prompt_list[1]);
+            if (source && source->ingoreArmor(player)) return QStringList();
+        }
+
         if (asked == "jink") return QStringList(objectName());
 
         return QStringList();
@@ -423,6 +415,7 @@ public:
     {
         if (!ArmorSkill::triggerable(player)) return QStringList();
         SlashEffectStruct effect = data.value<SlashEffectStruct>();
+        if (effect.from && effect.from->ingoreArmor(player)) return QStringList();
         if (effect.slash->isBlack()) return QStringList(objectName());
 
         return QStringList();
@@ -618,14 +611,17 @@ public:
         if (!ArmorSkill::triggerable(player)) return QStringList();
         if (triggerEvent == SlashEffected) {
             SlashEffectStruct effect = data.value<SlashEffectStruct>();
+            if (effect.from && effect.from->ingoreArmor(player)) return QStringList();
             if (effect.nature == DamageStruct::Normal)
                 return QStringList(objectName());
         } else if (triggerEvent == CardEffected) {
             CardEffectStruct effect = data.value<CardEffectStruct>();
+            if (effect.from && effect.from->ingoreArmor(player)) return QStringList();
             if (effect.card->isKindOf("SavageAssault") || effect.card->isKindOf("ArcheryAttack"))
                 return QStringList(objectName());
         } else if (triggerEvent == DamageInflicted) {
             DamageStruct damage = data.value<DamageStruct>();
+            if (damage.from && damage.from->ingoreArmor(player)) return QStringList();
             if (damage.nature == DamageStruct::Fire)
                 return QStringList(objectName());
         }
@@ -691,31 +687,42 @@ class SilverLionSkill : public ArmorSkill
 public:
     SilverLionSkill() : ArmorSkill("SilverLion")
     {
-        events << DamageInflicted << CardsMoveOneTime;
+        events << CardsMoveOneTime;
         frequency = Compulsory;
     }
 
-    virtual QStringList triggerable(TriggerEvent triggerEvent, Room *, ServerPlayer *player, QVariant &data, ServerPlayer* &) const
+    virtual QStringList triggerable(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data, ServerPlayer* &) const
     {
         if (triggerEvent == DamageInflicted) {
             DamageStruct damage = data.value<DamageStruct>();
+            if (damage.from && damage.from->ingoreArmor(player)) return QStringList();
             if (ArmorSkill::triggerable(player) && damage.damage > 1)
                 return QStringList(objectName());
-        } else if (player->hasFlag("SilverLionRecover")) {
-            CardsMoveOneTimeStruct move = data.value<CardsMoveOneTimeStruct>();
-            if (move.from != player || !move.from_places.contains(Player::PlaceEquip))
+        } else if (triggerEvent == CardsMoveOneTime && player->isWounded()) {
+
+            if (!player->tag["Qinggang"].toStringList().isEmpty() || player->getMark("Armor_Nullified") > 0
+                || player->getMark("Equips_Nullified_to_Yourself") > 0)
                 return QStringList();
-            for (int i = 0; i < move.card_ids.size(); i++) {
-                if (move.from_places[i] != Player::PlaceEquip) continue;
-                const Card *card = Sanguosha->getEngineCard(move.card_ids[i]);
-                if (card->objectName() == objectName()) {
-                    if (!player->isWounded()) {
-                        player->setFlags("-SilverLionRecover");
-                        return QStringList();
+
+            QVariantList move_datas = data.toList();
+            foreach (QVariant move_data, move_datas) {
+                CardsMoveOneTimeStruct move = move_data.value<CardsMoveOneTimeStruct>();
+                if (move.from != player || !move.from_places.contains(Player::PlaceEquip)) continue;
+
+                QString source_name = move.reason.m_playerId;
+                ServerPlayer *source = room->findPlayerbyobjectName(source_name);
+                if (source && source->ingoreArmor(player)) continue;
+
+                for (int i = 0; i < move.card_ids.size(); i++) {
+                    if (move.from_places[i] != Player::PlaceEquip) continue;
+
+                    const Card *card = Sanguosha->getEngineCard(move.card_ids[i]);
+                    if (card->objectName() == objectName()) {
+                        return QStringList(objectName());
                     }
-                    return QStringList(objectName());
                 }
             }
+
         }
         return QStringList();
     }
@@ -741,24 +748,49 @@ public:
             damage.damage = 1;
             data = QVariant::fromValue(damage);
         } else {
-            CardsMoveOneTimeStruct move = data.value<CardsMoveOneTimeStruct>();
 
-            for (int i = 0; i < move.card_ids.size(); i++) {
-                if (move.from_places[i] != Player::PlaceEquip) continue;
-                const Card *card = Sanguosha->getEngineCard(move.card_ids[i]);
-                if (card->objectName() == objectName()) {
-                    player->setFlags("-SilverLionRecover");
+            room->notifySkillInvoked(player, objectName());
 
-                    room->setEmotion(player, "armor/silver_lion");
-                    RecoverStruct recover;
-                    recover.card = card;
-                    room->recover(player, recover);
+            room->setEmotion(player, "armor/silver_lion");
+            RecoverStruct recover;
+            room->recover(player, recover);
 
-                    return false;
-                }
-            }
-
+            return false;
         }
+        return false;
+    }
+};
+
+class SilverLionSkillDecrease : public ArmorSkill
+{
+public:
+    SilverLionSkillDecrease() : ArmorSkill("#SilverLion-decrease")
+    {
+        events << DamageInflicted;
+        frequency = Compulsory;
+    }
+
+    virtual int getPriority() const
+    {
+        return -3;
+    }
+
+    virtual QStringList triggerable(TriggerEvent , Room *, ServerPlayer *player, QVariant &data, ServerPlayer* &) const
+    {
+        DamageStruct damage = data.value<DamageStruct>();
+        if (damage.from && damage.from->ingoreArmor(player)) return QStringList();
+        if (player->hasArmorEffect("SilverLion") && damage.damage > 1)
+            return QStringList("SilverLion");
+        return QStringList();
+    }
+
+    virtual bool cost(TriggerEvent , Room *, ServerPlayer *, QVariant &, ServerPlayer *) const
+    {
+        return false;
+    }
+
+    virtual bool effect(TriggerEvent , Room *, ServerPlayer *, QVariant &, ServerPlayer *) const
+    {
         return false;
     }
 };
@@ -767,12 +799,6 @@ SilverLion::SilverLion(Suit suit, int number)
     : Armor(suit, number)
 {
     setObjectName("SilverLion");
-}
-
-void SilverLion::onUninstall(ServerPlayer *player) const
-{
-    if (player->isAlive() && player->hasArmorEffect(objectName()))
-        player->setFlags("SilverLionRecover");
 }
 
 class HorseSkill : public DistanceSkill
@@ -788,7 +814,7 @@ public:
         const Horse *horse = NULL;
         if (from->getOffensiveHorse() && from->getMark("Equips_Nullified_to_Yourself") == 0) {
             horse = qobject_cast<const Horse *>(from->getOffensiveHorse()->getRealCard());
-            if (horse) correct += horse->isKindOf("SixDragons") ? -1 : horse->getCorrect();
+            if (horse) correct += horse->getCorrect();
         }
         if (to->getDefensiveHorse() && to->getMark("Equips_Nullified_to_Yourself") == 0) {
             horse = qobject_cast<const Horse *>(to->getDefensiveHorse()->getRealCard());
@@ -850,7 +876,9 @@ void StandardCardPackage::addEquipSkills()
     skills << new DoubleSwordSkill << new QinggangSwordSkill << new IceSwordSkill
         << new SpearSkill << new FanSkill << new AxeSkill << new KylinBowSkill
         << new TribladeSkill << new EightDiagramSkill << new RenwangShieldSkill
-        << new VineSkill << new SilverLionSkill << new SixSwordsSkill;
+        << new VineSkill << new SilverLionSkill << new SilverLionSkillDecrease << new SixSwordsSkill;
+
+    insertRelatedSkills("SilverLion", "#SilverLion-decrease");
 
     addMetaObject<TribladeSkillCard>();
 

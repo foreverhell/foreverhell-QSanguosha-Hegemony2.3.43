@@ -60,7 +60,7 @@ void MagatamasBoxItem::setIconSize(QSize size)
 
 QRectF MagatamasBoxItem::boundingRect() const
 {
-    int buckets = qMin(m_maxHp, 4) + G_COMMON_LAYOUT.m_hpExtraSpaceHolder;
+    int buckets = ((m_maxHp>5) ? 4 : m_maxHp) + G_COMMON_LAYOUT.m_hpExtraSpaceHolder;
     if (m_orientation == Qt::Horizontal)
         return QRectF(0, 0, buckets * m_iconSize.width(), m_iconSize.height());
     else
@@ -147,7 +147,7 @@ void MagatamasBoxItem::_doHpChangeAnimation(int newHp)
         if (lostHp >= m_maxHp)
             lostHp = m_maxHp - 1;
 
-        int pos = m_maxHp > 4 ? 0 : lostHp;
+        int pos = m_maxHp > 5 ? 0 : lostHp;
         aniMaga->setPos(QPoint(xStep * pos - aniMaga->offset().x(), yStep * pos - aniMaga->offset().y()));
 
         QPropertyAnimation *fade = new QPropertyAnimation(aniMaga, "opacity");
@@ -198,7 +198,7 @@ void MagatamasBoxItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *
         painter->drawPixmap(rect, G_ROOM_SKIN.getPixmap(QSanRoomSkin::S_SKIN_KEY_MAGATAMAS_BG));
     }
 
-    if (m_maxHp <= 4) {
+    if (m_maxHp <= 5) {
         int i;
         for (i = 0; i < m_maxHp - qMax(m_hp, 0); i++) {
             QRect rect(xStep * i + blank, yStep * i + blank, m_imageArea.width(), m_imageArea.height());

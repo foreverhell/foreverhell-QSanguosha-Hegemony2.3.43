@@ -195,9 +195,16 @@ void ClientPlayer::changePile(const QString &name, bool add, QList<int> card_ids
         emit pile_changed(name);
 }
 
+void ClientPlayer::changeGeneralPile(const QString &pile_name, const QStringList &general_names)
+{
+    general_piles[pile_name] = general_names;
+    if (!pile_name.startsWith("#") && !pile_name.startsWith("^"))
+        emit pile_changed(pile_name, false);
+}
+
 QString ClientPlayer::getDeathPixmapPath() const
 {
-    QString basename = getRole() == "careerist" ? "careerist" : getKingdom();
+    QString basename = getSeemingKingdom();
 
     if (basename.isEmpty())
         basename = "unknown";
@@ -234,6 +241,18 @@ void ClientPlayer::setMark(const QString &mark, int value)
     if (mark == "drank")
         emit drank_changed();
 
+    if (mark.startsWith("##")) {
+        QStringList str_value;
+        if (value > 0)
+            str_value << QString::number(value);
+        emit tip_changed("@@" + mark.mid(2), str_value);
+    } else if (mark.startsWith("#")) {
+        QStringList str_value;
+        if (value > 0)
+            str_value << QString::number(value);
+        emit tip_changed("@" + mark.mid(1), str_value);
+    }
+
     if (!mark.startsWith("@"))
         return;
 
@@ -244,14 +263,7 @@ void ClientPlayer::setMark(const QString &mark, int value)
     while (itor.hasNext()) {
         itor.next();
         if (itor.key().startsWith("@") && itor.value() > 0) {
-            QString reward;
-            if (itor.key() == "@halfmaxhp") reward = "HalfMaxHpCard";
-            else if (itor.key() == "@companion") reward = "CompanionCard";
-            else if (itor.key() == "@firstshow") reward = "FirstShowCard";
-            if (this == Self && !reward.isEmpty()) continue;
-            QString mark_text = reward.isEmpty()
-                ? QString("<img src='image/mark/%1.png' />").arg(itor.key())
-                : QString("<img width='16' height='22' src='image/card/%1.png' />").arg(reward);
+            QString mark_text = QString("<img src='image/mark/%1.png' />").arg(itor.key());
             if (itor.value() != 1)
                 mark_text.append(QString("%1").arg(itor.value()));
             if (this != Self)
@@ -263,6 +275,30 @@ void ClientPlayer::setMark(const QString &mark, int value)
 
     if (mark == "@duanchang")
         emit duanchang_invoked();
+
+
+    if (mark == "@companion" || mark == "@halfmaxhp" || mark == "@firstshow" || mark == "@careerist")
+        emit update_markcard();
+
+}
+
+void ClientPlayer::setIntMark(const QString &mark, QList<int> value)
+{
+    int_marks[mark] = value;
+    if (mark.startsWith("@")) {
+        QStringList str_value;
+        if (value.length() > 0)
+            str_value << QString::number(value.length());
+        emit tip_changed(mark, str_value);
+    }
+}
+
+void ClientPlayer::setStringMark(const QString &mark, const QStringList &value)
+{
+    string_marks[mark] = value;
+    if (mark.startsWith("@")) {
+        emit tip_changed(mark, value);
+    }
 }
 
 QStringList ClientPlayer::getBigKingdoms(const QString &, MaxCardsType::MaxCardsCount type) const
@@ -283,8 +319,6 @@ QStringList ClientPlayer::getBigKingdoms(const QString &, MaxCardsType::MaxCards
         }
         ++kingdom_map[p->getKingdom()];
     }
-    if (type == MaxCardsType::Max && hasLordSkill("hongfa") && !getPile("heavenly_army").isEmpty())
-        kingdom_map["qun"] += getPile("heavenly_army").length();
     QStringList big_kingdoms;
     foreach (const QString &key, kingdom_map.keys()) {
         if (kingdom_map[key] == 0)

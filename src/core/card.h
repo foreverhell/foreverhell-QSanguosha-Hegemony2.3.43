@@ -103,6 +103,7 @@ public:
     QString getFullName(bool include_suit = false) const;
     QString getLogName() const;
     QString getName() const;
+    bool sameCardNameWith(const Card *other) const;
     QString getSkillName(bool removePrefix = true) const;
     virtual void setSkillName(const QString &skill_name);
     QString getDescription(bool inToolTip = true) const;
@@ -155,6 +156,7 @@ public:
     virtual bool targetFixed() const;
     virtual bool targetsFeasible(const QList<const Player *> &targets, const Player *Self) const;
     // @todo: the following two functions should be merged into one.
+    virtual bool targetRated(const Player *to_select, const Player *Self) const;
     virtual bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
     virtual bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self,
         int &maxVotes) const;
@@ -166,6 +168,8 @@ public:
     }
     virtual const Card *validate(CardUseStruct &cardUse) const;
     virtual const Card *validateInResponse(ServerPlayer *user) const;
+    virtual void validateAfter(CardUseStruct &cardUse) const;
+    virtual void validateInResponseAfter(ServerPlayer *user) const;
 
     virtual void doPreAction(Room *room, const CardUseStruct &card_use) const;
     virtual void onUse(Room *room, const CardUseStruct &card_use) const;
@@ -209,6 +213,7 @@ public:
 
     static const Card *Parse(const QString &card_str);
     virtual QString toString(bool hidden = false) const;
+    virtual QString toRealString() const;
 
     virtual QString getEffectName() const;
 
@@ -258,6 +263,7 @@ public:
     virtual QString toString(bool hidden = false) const;
 
     virtual void extraCost(Room *room, const CardUseStruct &card_use) const;
+    virtual void onUse(Room *room, const CardUseStruct &card_use) const;
 
 protected:
     QString user_string;
@@ -271,44 +277,6 @@ public:
     Q_INVOKABLE ArraySummonCard(const QString &name);
 
     const Card *validate(CardUseStruct &card_use) const;
-};
-
-class ShowDistanceCard : public SkillCard
-{
-    Q_OBJECT
-
-public:
-    Q_INVOKABLE ShowDistanceCard();
-
-    const Card *validate(CardUseStruct &card_use) const;
-};
-
-class HalfMaxHpCard : public SkillCard
-{
-    Q_OBJECT
-public:
-    Q_INVOKABLE HalfMaxHpCard();
-    const Card *validate(CardUseStruct &use) const override;
-    void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const override;
-};
-
-class CompanionCard : public SkillCard
-{
-    Q_OBJECT
-public:
-    Q_INVOKABLE CompanionCard();
-    const Card *validate(CardUseStruct &use) const override;
-    const Card *validateInResponse(ServerPlayer *user) const override;
-    void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const override;
-};
-
-class FirstShowCard : public SkillCard
-{
-    Q_OBJECT
-public:
-    Q_INVOKABLE FirstShowCard();
-    const Card *validate(CardUseStruct &use) const override;
-    void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const override;
 };
 
 class TransferCard : public SkillCard

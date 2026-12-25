@@ -27,7 +27,6 @@
 #include "lua-wrapper.h"
 #include "standard.h"
 #include "roomthread.h"
-#include "json.h"
 
 #include <QFile>
 
@@ -101,7 +100,7 @@ int Card::getNumber() const
 {
     if (m_number > 0) return m_number;
     if (isVirtualCard()) {
-        if (subcardsLength() == 0)
+        if (subcardsLength() == 0 || subcardsLength() >= 2)
             return 0;
         else {
             int num = 0;
@@ -122,9 +121,9 @@ void Card::setNumber(int number)
 QString Card::getNumberString() const
 {
     int number = getNumber();
-    if (isVirtualCard()) {
-        if (subcardsLength() == 0 || subcardsLength() >= 2) number = 0;
-    }
+//    if (isVirtualCard()) {
+//        if (subcardsLength() == 0 || subcardsLength() >= 2) number = 0;
+//    }
     if (number == 10)
         return "10";
     else {
@@ -351,6 +350,13 @@ QString Card::getName() const
     return Sanguosha->translate(objectName());
 }
 
+bool Card::sameCardNameWith(const Card *other) const
+{
+    if (isKindOf("Slash") && other->isKindOf("Slash")) return true;
+    if (isKindOf("Nullification") && other->isKindOf("Nullification")) return true;
+    return objectName() == other->objectName();
+}
+
 QString Card::getSkillName(bool removePrefix) const
 {
     if (m_skillName.startsWith("_") && removePrefix)
@@ -407,7 +413,7 @@ QString Card::getDescription(bool yellow) const
     desc.replace("\n", "<br/>");
     if (isTransferable()) {
         desc += "<br/><br/>";
-        desc += tr("This card is transferable.");
+        desc += Sanguosha->translate("is_transferable");
     }
     return tr("<font color=%1><b>[%2]</b> %3</font>").arg(yellow ? "#FFFF33" : "#FF0080").arg(getName()).arg(desc);
 }
@@ -422,6 +428,14 @@ QString Card::toString(bool hidden) const
         .arg(objectName()).arg(m_skillName)
         .arg(getSuitString()).arg(getNumberString()).arg(subcardString())
         .arg(show_skill);
+}
+
+QString Card::toRealString() const
+{
+    return QString("%1:%2[%3:%4]=%5&")
+            .arg(objectName()).arg(getSkillName())
+            .arg(getSuitString()).arg(getNumberString())
+            .arg(getEffectiveId());
 }
 
 QString Card::getEffectName() const
@@ -706,9 +720,14 @@ bool Card::targetsFeasible(const QList<const Player *> &targets, const Player *)
         return !targets.isEmpty();
 }
 
+bool Card::targetRated(const Player *to_select, const Player *Self) const
+{
+    return to_select != Self;
+}
+
 bool Card::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const
 {
-    return targets.isEmpty() && to_select != Self;
+    return targets.isEmpty() && targetRated(to_select, Self);
 }
 
 bool Card::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self, int &maxVotes) const
@@ -765,9 +784,11 @@ void Card::onUse(Room *room, const CardUseStruct &use) const
     QVariant data = QVariant::fromValue(card_use);
     RoomThread *thread = room->getThread();
     Q_ASSERT(thread != NULL);
+
     thread->trigger(PreCardUsed, room, player, data);
     card_use = data.value<CardUseStruct>();
 
+    room->setPlayerFlag(card_use.from, "HuanshenSkillChecking");
     if (card_use.card->getTypeId() != TypeSkill) {
         QString general;
         if (!card_use.card->getSkillPosition().isEmpty())
@@ -775,6 +796,7 @@ void Card::onUse(Room *room, const CardUseStruct &use) const
         CardMoveReason reason(CardMoveReason::S_REASON_USE, player->objectName(), QString(), card_use.card->getSkillName(), general);
         if (card_use.to.size() == 1)
             reason.m_targetId = card_use.to.first()->objectName();
+        reason.m_useStruct = card_use;
         foreach (int id, used_cards) {
             CardsMoveStruct move(id, NULL, Player::PlaceTable, reason);
             moves.append(move);
@@ -790,18 +812,77 @@ void Card::onUse(Room *room, const CardUseStruct &use) const
         // show general
         player->showSkill(card_use.card->showSkill(), card_use.card->getSkillPosition());                           //new function by weidouncle
 
-        if (card_use.card->willThrow()) {
-            QList<int> table_cardids = room->getCardIdsOnTable(card_use.card);
-            if (!table_cardids.isEmpty()) {
-                DummyCard dummy(table_cardids);
-                CardMoveReason reason(CardMoveReason::S_REASON_THROW, player->objectName(), QString(), card_use.card->getSkillName(), QString());
-                room->moveCardTo(&dummy, player, NULL, Player::DiscardPile, reason, true);
+    }
+
+    room->setPlayerFlag(card_use.from, "-HuanshenSkillChecking");
+    if (!card_use.card->showSkill().isEmpty() && player->hasShownSkill("huashen"))
+        room->dropHuashenCardbySkillName(player, card_use.card->showSkill());
+
+
+    QStringList card_names, kingdoms;
+    card_names << "RuleTheWorld" << "Conquering" << "ConsolidateCountry" << "Chaos";
+    kingdoms << "wei" << "shu" << "wu" << "qun";
+    QString card_name = card_use.card->getClassName();
+
+    if (card_names.contains(card_name) && player->isAlive()) {
+
+        QString kingdom = kingdoms.at(card_names.indexOf(card_name));
+
+        if (!player->hasShownOneGeneral() && (player->canShowGeneral("h") || player->canShowGeneral("d"))) {
+            QStringList choices;
+
+            if (player->getKingdom() == kingdom) {
+                ServerPlayer *lord = room->getLord(kingdom, true);
+                bool can_show = (lord && lord->isAlive());
+                if (lord == NULL) {
+                    int num = 0;
+                    QList<ServerPlayer *> all_players = room->getAllPlayers(true);
+                    foreach (ServerPlayer *p, all_players) {
+                        if (p->hasShownOneGeneral() && p->getRole() != "careerist" && p->getSeemingKingdom() == kingdom)
+                            num++;
+                    }
+                    if (num < room->getPlayers().length() / 2)
+                        can_show = true;
+                }
+                if (can_show) {
+                    if (player->canShowGeneral("h") && player->getActualGeneral1()->getKingdom() != "careerist")
+                        choices << "show_head";
+                    if (player->canShowGeneral("d"))
+                        choices << "show_deputy";
+                }
             }
+
+            choices << "cancel";
+
+            QString choice = room->askForChoice(player, "trick_show", choices.join("+"), data,
+                    "@trick-show:::"+use.card->objectName(), "show_head+show_deputy+cancel");
+
+            if (choice == "show_head")
+                player->showGeneral();
+            else if (choice == "show_deputy")
+                player->showGeneral(false);
+        }
+
+        if (use.from->getSeemingKingdom() == kingdom) {
+            setFlags("CompleteEffect");
         }
     }
 
+    if (!hasFlag("slashDisableExtraTarget"))
+        thread->trigger(TargetSelected, room, player, data);
+
     thread->trigger(CardUsed, room, player, data);
     thread->trigger(CardFinished, room, player, data);
+
+    QList<int> table_cardids = room->getCardIdsOnTable(this);
+    if (!table_cardids.isEmpty()) {
+        DummyCard dummy(table_cardids);
+        CardMoveReason reason(CardMoveReason::S_REASON_USE, player->objectName(), QString(), this->getSkillName(), this->objectName());
+        if (card_use.to.size() == 1) reason.m_targetId = card_use.to.first()->objectName();
+        reason.m_useStruct = card_use;
+        room->moveCardTo(&dummy, player, NULL, Player::DiscardPile, reason, true);
+    }
+
     if (!card_use.card->getSkillPosition().isEmpty()) {
         QStringList skill_positions = room->getTag(card_use.card->getSkillName(true) + player->objectName()).toStringList();        //remove this record when finish
         if (!skill_positions.isEmpty()) {
@@ -814,7 +895,11 @@ void Card::onUse(Room *room, const CardUseStruct &use) const
 void Card::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const
 {
     QStringList nullified_list = room->getTag("CardUseNullifiedList").toStringList();
+    QStringList disresponsive_list = tag["CardUseDisresponsiveList"].toStringList();
+
     bool all_nullified = nullified_list.contains("_ALL_TARGETS");
+    bool all_disresponsive = disresponsive_list.contains("_ALL_PLAYERS");
+
     foreach (ServerPlayer *target, targets) {
         CardEffectStruct effect;
         effect.card = this;
@@ -822,6 +907,7 @@ void Card::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets)
         effect.to = target;
         effect.multiple = (targets.length() > 1);
         effect.nullified = (all_nullified || nullified_list.contains(target->objectName()));
+        effect.disresponsive = (all_disresponsive || disresponsive_list.contains(target->objectName()));
 
         QVariantList players;
         for (int i = targets.indexOf(target); i < targets.length(); i++) {
@@ -834,14 +920,6 @@ void Card::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets)
     }
 
     room->removeTag("targets" + this->toString());
-
-    QList<int> table_cardids = room->getCardIdsOnTable(this);
-    if (!table_cardids.isEmpty()) {
-        DummyCard dummy(table_cardids);
-        CardMoveReason reason(CardMoveReason::S_REASON_USE, source->objectName(), QString(), this->getSkillName(), QString());
-        if (targets.size() == 1) reason.m_targetId = targets.first()->objectName();
-        room->moveCardTo(&dummy, source, NULL, Player::DiscardPile, reason, true);
-    }
 }
 
 void Card::onEffect(const CardEffectStruct &) const
@@ -904,6 +982,16 @@ const Card *Card::validate(CardUseStruct &) const
 const Card *Card::validateInResponse(ServerPlayer *) const
 {
     return this;
+}
+
+void Card::validateAfter(CardUseStruct &) const
+{
+
+}
+
+void Card::validateInResponseAfter(ServerPlayer *) const
+{
+
 }
 
 bool Card::isMute() const
@@ -1037,8 +1125,14 @@ void SkillCard::extraCost(Room *room, const CardUseStruct &card_use) const
         if (!card_use.card->getSkillPosition().isEmpty())
             general = card_use.card->getSkillPosition() == "left" ? card_use.from->getActualGeneral1Name() : card_use.from->getActualGeneral2Name();
         CardMoveReason reason(CardMoveReason::S_REASON_THROW, card_use.from->objectName(), QString(), card_use.card->getSkillName(), general);
-        room->moveCardTo(this, card_use.from, NULL, Player::PlaceTable, reason, true);
+        room->moveCardTo(this, card_use.from, NULL, Player::DiscardPile, reason, true);
     }
+}
+
+void SkillCard::onUse(Room *room, const CardUseStruct &use) const
+{
+    // TODO
+    Card::onUse(room, use);
 }
 
 // ---------- Dummy card      -------------------
@@ -1090,166 +1184,22 @@ const Card *ArraySummonCard::validate(CardUseStruct &card_use) const
     const BattleArraySkill *skill = qobject_cast<const BattleArraySkill *>(Sanguosha->getTriggerSkill(objectName()));
     if (skill) {
         card_use.from->showSkill(skill->objectName(), card_use.card->getSkillPosition());                           //new function by weidouncle
+
+        QString name = objectName();
+        name[0] = name[0].toUpper();
+        name += "SummonCard";
+        card_use.from->getRoom()->addPlayerHistory(card_use.from, name);
+
         skill->summonFriends(card_use.from);
     }
     return NULL;
-}
-
-ShowDistanceCard::ShowDistanceCard()
-    : SkillCard()
-{
-    mute = true;
-    target_fixed = true;
-    handling_method = Card::MethodNone;
-}
-
-const Card *ShowDistanceCard::validate(CardUseStruct &card_use) const
-{
-    QString skill_name = showSkill();   //damn it again!
-    const Skill *skill = Sanguosha->getSkill(skill_name);
-    if (skill) {
-        card_use.from->showGeneral(card_use.from->inHeadSkills(skill));
-    }
-    return NULL;
-}
-
-static bool canUseReward(const Card *card, const CardUseStruct &use, const QString &mark)
-{
-    return use.from && use.from->isAlive() && use.from->getPhase() == Player::Play
-        && use.from->getRoom()->getCurrent() == use.from
-        && use.from->getRoom()->getRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY
-        && use.from->getMark(mark) > 0 && card->getSubcards().isEmpty();
-}
-
-HalfMaxHpCard::HalfMaxHpCard()
-{
-    target_fixed = true;
-    will_throw = false;
-}
-
-const Card *HalfMaxHpCard::validate(CardUseStruct &use) const
-{
-    return canUseReward(this, use, "@halfmaxhp") && use.to.isEmpty() ? this : NULL;
-}
-
-void HalfMaxHpCard::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &) const
-{
-    room->removePlayerMark(source, "@halfmaxhp");
-    source->drawCards(1, "halfmaxhp");
-}
-
-CompanionCard::CompanionCard()
-{
-    target_fixed = true;
-    will_throw = false;
-}
-
-const Card *CompanionCard::validate(CardUseStruct &use) const
-{
-    if (getUserString() == "peach" || showSkill() == "_companion") {
-        if (!use.from || !getSubcards().isEmpty() || !use.to.isEmpty())
-            return NULL;
-        Room *room = use.from->getRoom();
-        if (room->getRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE)
-            return validateInResponse(use.from);
-        if (!canUseReward(this, use, "@companion") || use.from->hasFlag("Global_PreventPeach"))
-            return NULL;
-        Card *peach = Sanguosha->cloneCard("peach", Card::NoSuit, 0);
-        if (!peach) return NULL;
-        peach->deleteLater();
-        peach->setSkillName("companion");
-        if (!peach->isAvailable(use.from)) return NULL;
-        room->removePlayerMark(use.from, "@companion");
-        return peach;
-    }
-    return canUseReward(this, use, "@companion") && use.to.isEmpty() ? this : NULL;
-}
-
-const Card *CompanionCard::validateInResponse(ServerPlayer *user) const
-{
-    if (!user || user->getMark("@companion") <= 0 || !getSubcards().isEmpty()
-        || user->hasFlag("Global_PreventPeach"))
-        return NULL;
-    Room *room = user->getRoom();
-    if (room->getRoomState()->getCurrentCardUseReason() != CardUseStruct::CARD_USE_REASON_RESPONSE_USE
-        || !room->getRoomState()->getCurrentCardUsePattern().split("+").contains("peach"))
-        return NULL;
-    Card *peach = Sanguosha->cloneCard("peach", Card::NoSuit, 0);
-    if (!peach)
-        return NULL;
-    peach->deleteLater();
-    peach->setSkillName("companion");
-    if (user->isCardLimited(peach, Card::MethodUse))
-        return NULL;
-    room->removePlayerMark(user, "@companion");
-    return peach;
-}
-
-void CompanionCard::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &) const
-{
-    room->removePlayerMark(source, "@companion");
-    source->drawCards(2, "companion");
-}
-
-FirstShowCard::FirstShowCard()
-{
-    target_fixed = true;
-    will_throw = false;
-}
-
-const Card *FirstShowCard::validate(CardUseStruct &use) const
-{
-    if (!canUseReward(this, use, "@firstshow") || use.to.size() > 1)
-        return NULL;
-    if (!use.to.isEmpty()) {
-        ServerPlayer *target = use.to.first();
-        if (!target || target == use.from || !target->isAlive() || target->hasShownAllGenerals())
-            return NULL;
-    }
-    if (use.from->getHandcardNum() < 4)
-        return this;
-    foreach (ServerPlayer *target, use.from->getRoom()->getOtherPlayers(use.from)) {
-        if (!target->hasShownAllGenerals())
-            return this;
-    }
-    return NULL;
-}
-
-void FirstShowCard::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const
-{
-    room->removePlayerMark(source, "@firstshow");
-    if (source->getHandcardNum() < 4)
-        source->drawCards(4 - source->getHandcardNum(), "firstshow");
-    if (!source->isAlive()) return;
-    QList<ServerPlayer *> candidates;
-    foreach (ServerPlayer *target, room->getOtherPlayers(source)) {
-        if (!target->hasShownAllGenerals())
-            candidates << target;
-    }
-    if (candidates.isEmpty()) return;
-    ServerPlayer *target = targets.isEmpty() ? NULL : targets.first();
-    if (!candidates.contains(target))
-        target = room->askForPlayerChosen(source, candidates, "firstshow", "@firstshow-see");
-    if (!target) return;
-
-    QStringList choices;
-    if (!target->hasShownGeneral1()) choices << "head_general";
-    if (!target->hasShownGeneral2()) choices << "deputy_general";
-    if (choices.isEmpty()) return;
-    room->setPlayerFlag(target, "XianquTarget");
-    const QString choice = choices.size() == 1 ? choices.first()
-        : room->askForChoice(source, "firstshow_see", choices.join("+"), QVariant(), "@firstshow-choose:" + target->objectName());
-    room->setPlayerFlag(target, "-XianquTarget");
-    const QString name = choice == "head_general" ? target->getActualGeneral1Name() : target->getActualGeneral2Name();
-    if (!name.isEmpty())
-        room->doNotify(source, QSanProtocol::S_COMMAND_VIEW_GENERALS,
-            JsonArray() << "firstshow" << JsonUtils::toJsonArray(QStringList() << name));
 }
 
 TransferCard::TransferCard()
 {
     will_throw = false;
     mute = true;
+    handling_method = Card::MethodNone;
 }
 
 bool TransferCard::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const
@@ -1258,7 +1208,7 @@ bool TransferCard::targetFilter(const QList<const Player *> &targets, const Play
         return false;
     if (!Self->hasShownOneGeneral())
         return !to_select->hasShownOneGeneral();
-    return !to_select->hasShownOneGeneral() || !to_select->isFriendWith(Self);
+    return !to_select->isFriendWith(Self);
 }
 
 void TransferCard::onEffect(const CardEffectStruct &effect) const
@@ -1267,5 +1217,5 @@ void TransferCard::onEffect(const CardEffectStruct &effect) const
     CardMoveReason reason(CardMoveReason::S_REASON_GIVE, effect.from->objectName(), effect.to->objectName(), "transfer", QString());
     effect.to->getRoom()->obtainCard(effect.to, this, reason);
     if (draw)
-        effect.from->drawCards(1, "transfer");
+        effect.from->drawCards(subcardsLength(), "transfer");
 }

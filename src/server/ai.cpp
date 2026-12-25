@@ -64,9 +64,9 @@ AI::Relation AI::GetRelationHegemony(const ServerPlayer *a, const ServerPlayer *
         b->getRoom()->getTag(b->objectName()).toStringList().first();
 
     Q_ASSERT(Sanguosha->getGeneral(aName) != NULL);
-    const QString aKingdom = a->getKingdom();
+    const QString aKingdom = Sanguosha->getGeneral(aName)->getKingdom();
     Q_ASSERT(Sanguosha->getGeneral(bName) != NULL);
-    const QString bKingdom = b->getKingdom();
+    const QString bKingdom = Sanguosha->getGeneral(bName)->getKingdom();
 
     qDebug() << aKingdom << bKingdom << aShown << bShown;
 
@@ -135,7 +135,7 @@ void TrustAI::activate(CardUseStruct &card_use)
 {
     QList<const Card *> cards = self->getHandcards();
     foreach (const Card *card, cards) {
-        if (card->targetFixed()) {
+        if (card->targetFixed() && card->isAvailable(self)) {
             if (useCard(card)) {
                 card_use.card = card;
                 card_use.from = self;
@@ -162,6 +162,7 @@ bool TrustAI::useCard(const Card *card)
         case EquipCard::OffensiveHorseLocation: return !self->getOffensiveHorse();
         case EquipCard::DefensiveHorseLocation: return !self->getDefensiveHorse();
         case EquipCard::TreasureLocation: return !self->getTreasure();
+        case EquipCard::SpecialHorseLocation: return !self->getSpecialHorse();
         default:
             return true;
         }
@@ -178,7 +179,7 @@ QList<int> TrustAI::askForExchange(const QString &, const QString &pattern, int 
         return self->forceToDiscard(min_num,pattern,expand_pile,false);
 }
 
-QList<ServerPlayer *> TrustAI::askForPlayersChosen(const QList<ServerPlayer *> &targets, const QString &reason, int min_num, int max_num)
+QList<ServerPlayer *> TrustAI::askForPlayersChosen(const QList<ServerPlayer *> &targets, const QString &reason, int max_num, int min_num)
 {
     Q_UNUSED(reason)
     Q_UNUSED(max_num)
@@ -209,6 +210,8 @@ bool TrustAI::askForSkillInvoke(const QString &, const QVariant &)
 QString TrustAI::askForChoice(const QString &, const QString &choice, const QVariant &)
 {
     QStringList choices = choice.split("+");
+    if (choices.contains("cancel")) return "cancel";
+    if (choices.contains("no")) return "no";
     return choices.at(qrand() % choices.length());
 }
 
@@ -230,6 +233,11 @@ QMap<QString, QList<int> > TrustAI::askForMoveCards(const QList<int> &, const QL
     return returns;
 }
 
+int TrustAI::askForTransferFieldCards(const QList<ServerPlayer *> , const QString &, bool , bool )
+{
+    return -1;
+}
+
 const Card *TrustAI::askForNullification(const Card *, ServerPlayer *, ServerPlayer *, bool)
 {
     return NULL;
@@ -240,7 +248,7 @@ int TrustAI::askForCardChosen(ServerPlayer *, const QString &, const QString &, 
     return -1;
 }
 
-QList<int> TrustAI::askForCardsChosen(const QList<ServerPlayer *> &, const QString &, const QString &, int, int, const QList<int> &)
+QList<int> TrustAI::askForCardsChosen(ServerPlayer *, const QString &, const QString &, int , int , Card::HandlingMethod , const QList<int> &)
 {
     return QList<int>();
 }
@@ -249,6 +257,8 @@ const Card *TrustAI::askForCard(const QString &pattern, const QString &prompt, c
 {
     Q_UNUSED(prompt);
     Q_UNUSED(data);
+
+    if (!pattern.endsWith("!") && pattern.startsWith(".")) return NULL;
 
     response_skill->setPattern(pattern);
     QList<const Card *> cards = self->getHandcards();
@@ -303,12 +313,10 @@ const Card *TrustAI::askForPindian(ServerPlayer *requestor, const QString &)
 
 const Card *TrustAI::askForSinglePeach(ServerPlayer *dying)
 {
-    if (isFriend(dying)) {
+    if (dying == self) {
         QList<const Card *> cards = self->getHandcards();
         foreach (const Card *card, cards) {
-            if (card->isKindOf("Peach") && !self->hasFlag("Global_PreventPeach"))
-                return card;
-            if (card->isKindOf("Analeptic") && dying == self)
+            if ((card->isKindOf("Peach") || card->isKindOf("Analeptic")) && !self->isLocked(card) && !self->isProhibited(self, card))
                 return card;
         }
     }

@@ -162,12 +162,7 @@ int main(int argc, char *argv[])
 
     // load the main translation file first for we need to translate messages of splash.
     QTranslator translator;
-#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
-    if (!translator.load("sanguosha.qm", qApp->applicationDirPath()))
-        translator.load("sanguosha.qm");
-#else
     translator.load("sanguosha.qm");
-#endif
     qApp->installTranslator(&translator);
 
     showSplashMessage(QSplashScreen::tr("Loading translation..."));
@@ -190,7 +185,7 @@ int main(int argc, char *argv[])
     }
 
     if (qApp->arguments().contains("-server")) {
-        Server *server = new Server(QCoreApplication::instance());
+        Server *server = new Server(qApp);
         printf("Server is starting on port %u\n", Config.ServerPort);
 
         if (server->listen())

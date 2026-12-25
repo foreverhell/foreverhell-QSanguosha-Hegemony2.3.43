@@ -34,32 +34,8 @@ class YongjinCard : public SkillCard
 public:
     Q_INVOKABLE YongjinCard();
 
-    virtual bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
-    virtual bool targetsFeasible(const QList<const Player *> &targets, const Player *Self) const;
     virtual void onUse(Room *room, const CardUseStruct &card_use) const;
     virtual void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const;
-};
-
-class DiaoduequipCard : public SkillCard
-{
-    Q_OBJECT
-
-public:
-    Q_INVOKABLE DiaoduequipCard();
-
-    virtual bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
-    virtual void onEffect(const CardEffectStruct &effect) const;
-};
-
-class DiaoduCard : public SkillCard
-{
-    Q_OBJECT
-
-public:
-    Q_INVOKABLE DiaoduCard();
-
-    virtual void onUse(Room *room, const CardUseStruct &card_use) const;
-    virtual void onEffect(const CardEffectStruct &effect) const;
 };
 
 class QiceCard : public SkillCard
@@ -72,7 +48,21 @@ public:
     virtual bool targetFixed() const;
     virtual bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
     virtual bool targetsFeasible(const QList<const Player *> &targets, const Player *Self) const;
+    virtual void onUse(Room *room, const CardUseStruct &card_use) const;
+};
+
+class YiguiCard : public SkillCard
+{
+    Q_OBJECT
+
+public:
+    Q_INVOKABLE YiguiCard();
+
+    virtual bool targetFixed() const;
+    virtual bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
+    virtual bool targetsFeasible(const QList<const Player *> &targets, const Player *Self) const;
     virtual const Card *validate(CardUseStruct &card_use) const;
+    virtual const Card *validateInResponse(ServerPlayer *user) const;
 };
 
 class XiongsuanCard : public SkillCard
@@ -131,6 +121,17 @@ class LuminousPearl : public Treasure
 
 public:
     Q_INVOKABLE LuminousPearl(Card::Suit suit = Diamond, int number = 6);
+
+    virtual void onUninstall(ServerPlayer *player) const;
+};
+
+class ZhihengLPCard : public SkillCard
+{
+    Q_OBJECT
+
+public:
+    Q_INVOKABLE ZhihengLPCard();
+    virtual void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const;
 };
 
 class TransformationEquipPackage : public Package

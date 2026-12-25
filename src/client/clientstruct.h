@@ -46,7 +46,9 @@ struct ServerInfoStruct
     bool ForbidAddingRobot;
     bool DisableChat;
     bool FirstShowingReward;
+    bool BattleRoyalMode;
     bool LordAllowsMajority = true;
+    bool ViewDeputyGeneral;
 
     bool DuringGame;
 };
@@ -77,6 +79,8 @@ private:
     QLabel *free_choose_label;
     QLabel *forbid_adding_robot_label;
     QLabel *fisrt_showing_reward_label;
+    QLabel *view_deputy_general_label;
+    QLabel *battle_royal_mode_label;
     QLabel *time_limit_label;
     QLabel *lack_label;
     QListWidget *list_widget;

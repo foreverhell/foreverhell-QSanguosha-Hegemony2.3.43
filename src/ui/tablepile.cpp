@@ -22,6 +22,7 @@
 #include "skinbank.h"
 #include <QParallelAnimationGroup>
 #include "pixmapanimation.h"
+#include "roomscene.h"
 
 #include <QTimer>
 
@@ -144,6 +145,10 @@ bool TablePile::_addCardItems(QList<CardItem *> &card_items, const CardsMoveStru
             item->deleteLater();
             card_items.clear();
         }
+        return false;
+    } else if (moveInfo.reason.m_reason == CardMoveReason::S_REASON_SWAP || moveInfo.reason.m_skillName == "luck_card") {
+        foreach(CardItem *item, card_items)
+            item->hide();
         return false;
     }
 

@@ -23,6 +23,18 @@
 
 #include "standard-package.h"
 #include "card.h"
+#include "skill.h"
+
+class Fankui : public MasochismSkill
+{
+public:
+    explicit Fankui(const QString &owner = QString());
+
+    virtual QStringList triggerable(TriggerEvent, Room *, ServerPlayer *lidian, QVariant &, ServerPlayer* &) const;
+    virtual bool cost(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data, ServerPlayer *ask_who = NULL) const;
+    virtual void onDamaged(ServerPlayer *simayi, const DamageStruct &damage) const;
+
+};
 
 // class TuxiCard : public SkillCard
 // {
@@ -33,22 +45,6 @@
 //     virtual bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
 //     virtual void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const;
 // };
-
-class HuibianCard : public SkillCard
-{
-    Q_OBJECT
-
-public:
-    Q_INVOKABLE HuibianCard();
-    bool targetFilter(const QList<const Player *> &targets, const Player *target, const Player *self) const override;
-    bool targetsFeasible(const QList<const Player *> &targets, const Player *self) const override;
-    const Card *validate(CardUseStruct &use) const override;
-    void onUse(Room *room, const CardUseStruct &use) const override;
-    void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const override;
-
-private:
-    QString damage_target;
-};
 
 class ShensuCard : public SkillCard
 {
@@ -61,19 +57,6 @@ public:
     virtual void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const;
 };
 
-class QiaobianAskCard : public SkillCard
-{
-    Q_OBJECT
-
-public:
-    Q_INVOKABLE QiaobianAskCard();
-
-    virtual bool targetsFeasible(const QList<const Player *> &targets, const Player *Self) const;
-    virtual bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
-    virtual void onUse(Room *room, const CardUseStruct &use) const;
-    virtual void onEffect(const CardEffectStruct &effect) const;
-};
-
 class QiangxiCard : public SkillCard
 {
     Q_OBJECT
@@ -81,7 +64,6 @@ class QiangxiCard : public SkillCard
 public:
     Q_INVOKABLE QiangxiCard();
 
-    virtual bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
     virtual void extraCost(Room *room, const CardUseStruct &card_use) const;
     virtual void onEffect(const CardEffectStruct &effect) const;
 };
@@ -94,8 +76,41 @@ public:
     Q_INVOKABLE QuhuCard();
 
     virtual bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
-    virtual void extraCost(Room *room, const CardUseStruct &card_use) const;
     virtual void onEffect(const CardEffectStruct &effect) const;
+};
+
+class Tuxi : public DrawCardsSkill
+{
+public:
+    explicit Tuxi(const QString &owner = QString());
+
+    virtual QStringList triggerable(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data, ServerPlayer * &ask_who) const;
+    virtual bool cost(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data, ServerPlayer *ask_who = NULL) const;
+    virtual int getDrawNum(ServerPlayer *zhangliao, int n) const;
+
+};
+
+class Qiaobian : public TriggerSkill
+{
+public:
+    explicit Qiaobian(const QString &owner = QString());
+
+    virtual QStringList triggerable(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data, ServerPlayer * &ask_who) const;
+    virtual bool cost(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data, ServerPlayer *ask_who = NULL) const;
+    virtual bool effect(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data, ServerPlayer *ask_who) const;
+
+};
+
+class Xiaoguo : public PhaseChangeSkill
+{
+public:
+    explicit Xiaoguo(const QString &owner = QString());
+
+    virtual TriggerList triggerable(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data) const;
+    virtual bool cost(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data, ServerPlayer *ask_who = NULL) const;
+    virtual bool effect(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data, ServerPlayer *ask_who) const;
+    virtual bool onPhaseChange(ServerPlayer *target) const;
+
 };
 
 #endif

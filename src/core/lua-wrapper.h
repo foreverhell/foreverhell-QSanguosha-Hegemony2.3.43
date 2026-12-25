@@ -157,12 +157,17 @@ public:
     LuaFunction enabled_at_play;
     LuaFunction enabled_at_response;
     LuaFunction enabled_at_nullification;
+    LuaFunction vs_card_names;
+    LuaFunction enabled_to_vs_card;
     LuaFunction in_pile;
 
     virtual bool isEnabledAtPlay(const Player *player) const;
     virtual bool isEnabledAtResponse(const Player *player, const QString &pattern) const;
     virtual bool isEnabledAtNullification(const ServerPlayer *player) const;
     virtual QString getExpandPile() const;
+
+    virtual QStringList getViewAsCardNames(const QList<const Card *> &selected = QList<const Card *>()) const;
+    virtual bool isEnabledtoViewAsCard(const QString &button_name = QString(), const QList<const Card *> &selected = QList<const Card *>()) const;
 
 protected:
     QString guhuo_type;
@@ -218,8 +223,8 @@ class LuaMaxCardsSkill : public MaxCardsSkill
 public:
     LuaMaxCardsSkill(const char *name);
 
-    virtual int getExtra(const ServerPlayer *target, MaxCardsType::MaxCardsCount type = MaxCardsType::Max) const;
-    virtual int getFixed(const ServerPlayer *target, MaxCardsType::MaxCardsCount type = MaxCardsType::Max) const;
+    virtual int getExtra(const Player *target) const;
+    virtual int getFixed(const Player *target) const;
 
     LuaFunction extra_func;
     LuaFunction fixed_func;
@@ -232,8 +237,8 @@ class LuaTargetModSkill : public TargetModSkill
 public:
     LuaTargetModSkill(const char *name, const char *pattern);
 
-    virtual int getResidueNum(const Player *from, const Card *card) const;
-    virtual int getDistanceLimit(const Player *from, const Card *card) const;
+    virtual int getResidueNum(const Player *from, const Card *card, const Player *to) const;
+    virtual int getDistanceLimit(const Player *from, const Card *card, const Player *to) const;
     virtual int getExtraTargetNum(const Player *from, const Card *card) const;
 
     LuaFunction residue_func;

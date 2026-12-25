@@ -27,6 +27,7 @@ return {
 	["cuiyanmaojie"] = "崔琰＆毛玠",
 	["&cuiyanmaojie"] = "崔琰毛玠",
 	["#cuiyanmaojie"] = "日出月盛",
+	["designer:cuiyanmaojie"] = "Virgopaladin（韩旭）",
 	["illustrator:cuiyanmaojie"] = "兴游",
 	["zhengbi"] = "征辟",
 	[":zhengbi"] = "出牌阶段开始时，你可选择：1.选择一名没有势力的角色▶你于此回合内对其使用牌无距离关系的限制且对包括其在内的角色使用牌无次数限制；2.将一张基本牌交给一名有势力的角色▶若其有牌且牌数：为1，其将所有牌交给你；大于1，其将一张不是基本牌的牌或两张基本牌交给你。",
@@ -38,13 +39,10 @@ return {
 	
 	["yujin"] = "于禁",
 	["#yujin"] = "讨暴坚垒",
+	["designer:yujin"] = "Virgopaladin（韩旭）",
 	["illustrator:yujin"] = "biou09",
 	["jieyue"] = "节钺",
 	[":jieyue"] = "准备阶段开始时，你可将一张手牌交给一名不为魏势力或没有势力的一名角色▶其选择是否执行军令。若其选择：是，你摸一张牌；否→摸牌阶段，你令额定摸牌数+3。",
-	["@jieyue-target"] = "节钺：请选择一名非魏势力或没有势力的其他角色",
-	["@jieyue-give"] = "节钺：请选择一张手牌交给 %src",
-	["@jieyue-command"] = "节钺：是否执行 %src 提出的军令？<br>%arg2",
-	["jieyue_command"] = "节钺",
 	["@jieyue"] = "你可以发动“节钺”，请选择一张手牌交给一名不是是魏势力的角色",
 
 	["wangping"] = "王平",
@@ -110,6 +108,7 @@ return {
 
 	["zhangxiu"] = "张绣",
 	["#zhangxiu"] = "北地枪王",
+	["designer:zhangxiu"] = "千幻",
 	["illustrator:zhangxiu"] = "青岛磐蒲",
 	["fudi"] = "附敌",
 	[":fudi"] = "当你受到伤害后，你可以将一张手牌交给来源▶你对与其势力相同的所有角色中体力值最大且不小于你的体力值的一名角色造成1点普通伤害。",

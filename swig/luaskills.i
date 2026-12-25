@@ -103,8 +103,8 @@ class MaxCardsSkill: public Skill {
 public:
     MaxCardsSkill(const QString &name);
 
-    virtual int getExtra(const ServerPlayer *target, MaxCardsType::MaxCardsCount type = MaxCardsType::Max) const;
-    virtual int getFixed(const ServerPlayer *target, MaxCardsType::MaxCardsCount type = MaxCardsType::Max) const;
+    virtual int getExtra(const Player *target) const;
+    virtual int getFixed(const Player *target) const;
 };
 
 class TargetModSkill: public Skill {
@@ -118,8 +118,8 @@ public:
     TargetModSkill(const QString &name);
     virtual QString getPattern() const;
 
-    virtual int getResidueNum(const Player *from, const Card *card) const;
-    virtual int getDistanceLimit(const Player *from, const Card *card) const;
+    virtual int getResidueNum(const Player *from, const Card *card, const Player *to) const;
+    virtual int getDistanceLimit(const Player *from, const Card *card, const Player *to) const;
     virtual int getExtraTargetNum(const Player *from, const Card *card) const;
 
 protected:
@@ -173,6 +173,9 @@ public:
 
     bool isResponseOrUse() const;
     QString getExpandPile() const;
+	
+    virtual QStringList getViewAsCardNames(const QList<const Card *> &selected = QList<const Card *>()) const;
+    virtual bool isEnabledtoViewAsCard(const QString &button_name = QString(), const QList<const Card *> &selected = QList<const Card *>()) const;
 };
 
 class LuaViewAsSkill: public ViewAsSkill {
@@ -190,6 +193,8 @@ public:
     LuaFunction enabled_at_play;
     LuaFunction enabled_at_response;
     LuaFunction enabled_at_nullification;
+    LuaFunction vs_card_names;
+    LuaFunction enabled_to_vs_card;
     LuaFunction in_pile;
 };
 
@@ -218,7 +223,6 @@ public:
 
     virtual bool viewFilter(const Card *to_select, ServerPlayer *player) const;
     virtual const Card *viewAs(const Card *originalCard) const;
-    const Card *viewAs(const Card *originalCard, ServerPlayer *player) const;
 
     LuaFunction view_filter;
     LuaFunction view_as;
@@ -235,8 +239,8 @@ public:
 class LuaMaxCardsSkill: public MaxCardsSkill {
 public:
     LuaMaxCardsSkill(const char *name);
-    virtual int getExtra(const ServerPlayer *target, MaxCardsType::MaxCardsCount type = MaxCardsType::Max) const;
-    virtual int getFixed(const ServerPlayer *target, MaxCardsType::MaxCardsCount type = MaxCardsType::Max) const;
+    virtual int getExtra(const Player *target) const;
+    virtual int getFixed(const Player *target) const;
 
     LuaFunction extra_func;
     LuaFunction fixed_func;
@@ -265,8 +269,8 @@ class LuaTargetModSkill: public TargetModSkill {
 public:
     LuaTargetModSkill(const char *name, const char *pattern);
 
-    virtual int getResidueNum(const Player *from, const Card *card) const;
-    virtual int getDistanceLimit(const Player *from, const Card *card) const;
+    virtual int getResidueNum(const Player *from, const Card *card, const Player *to) const;
+    virtual int getDistanceLimit(const Player *from, const Card *card, const Player *to) const;
     virtual int getExtraTargetNum(const Player *from, const Card *card) const;
 
     LuaFunction residue_func;
@@ -1071,25 +1075,22 @@ int LuaDistanceSkill::getCorrect(const Player *from, const Player *to) const
     return correct;
 }
 
-int LuaMaxCardsSkill::getExtra(const ServerPlayer *target, MaxCardsType::MaxCardsCount type) const
+int LuaMaxCardsSkill::getExtra(const Player *target) const
 {
     if (extra_func == 0)
-        return 0;
+        return MaxCardsSkill::getExtra(target);
 
     lua_State *L = Sanguosha->getLuaState();
 
     lua_rawgeti(L, LUA_REGISTRYINDEX, extra_func);
 
     SWIG_NewPointerObj(L, this, SWIGTYPE_p_LuaMaxCardsSkill, 0);
-    SWIG_NewPointerObj(L, target, SWIGTYPE_p_ServerPlayer, 0);
+    SWIG_NewPointerObj(L, target, SWIGTYPE_p_Player, 0);
 
-    int e = static_cast<int>(type);
-    lua_pushinteger(L, e);
-
-    int error = lua_pcall(L, 3, 1, 0);
+    int error = lua_pcall(L, 2, 1, 0);
     if (error) {
         Error(L);
-        return 0;
+        return MaxCardsSkill::getExtra(target);
     }
 
     int extra = lua_tointeger(L, -1);
@@ -1098,25 +1099,22 @@ int LuaMaxCardsSkill::getExtra(const ServerPlayer *target, MaxCardsType::MaxCard
     return extra;
 }
 
-int LuaMaxCardsSkill::getFixed(const ServerPlayer *target, MaxCardsType::MaxCardsCount type) const
+int LuaMaxCardsSkill::getFixed(const Player *target) const
 {
     if (fixed_func == 0)
-        return 0;
+        return MaxCardsSkill::getFixed(target);
 
     lua_State *L = Sanguosha->getLuaState();
 
     lua_rawgeti(L, LUA_REGISTRYINDEX, fixed_func);
 
     SWIG_NewPointerObj(L, this, SWIGTYPE_p_LuaMaxCardsSkill, 0);
-    SWIG_NewPointerObj(L, target, SWIGTYPE_p_ServerPlayer, 0);
+    SWIG_NewPointerObj(L, target, SWIGTYPE_p_Player, 0);
 
-    int e = static_cast<int>(type);
-    lua_pushinteger(L, e);
-
-    int error = lua_pcall(L, 3, 1, 0);
+    int error = lua_pcall(L, 2, 1, 0);
     if (error) {
         Error(L);
-        return 0;
+        return MaxCardsSkill::getFixed(target);
     }
 
     int extra = lua_tointeger(L, -1);
@@ -1125,7 +1123,7 @@ int LuaMaxCardsSkill::getFixed(const ServerPlayer *target, MaxCardsType::MaxCard
     return extra;
 }
 
-int LuaTargetModSkill::getResidueNum(const Player *from, const Card *card) const
+int LuaTargetModSkill::getResidueNum(const Player *from, const Card *card, const Player *to) const
 {
     if (residue_func == 0)
         return 0;
@@ -1137,8 +1135,9 @@ int LuaTargetModSkill::getResidueNum(const Player *from, const Card *card) const
     SWIG_NewPointerObj(L, this, SWIGTYPE_p_LuaTargetModSkill, 0);
     SWIG_NewPointerObj(L, from, SWIGTYPE_p_Player, 0);
     SWIG_NewPointerObj(L, card, SWIGTYPE_p_Card, 0);
+    SWIG_NewPointerObj(L, to, SWIGTYPE_p_Player, 0);
 
-    int error = lua_pcall(L, 3, 1, 0);
+    int error = lua_pcall(L, 4, 1, 0);
     if (error) {
         Error(L);
         return 0;
@@ -1150,7 +1149,7 @@ int LuaTargetModSkill::getResidueNum(const Player *from, const Card *card) const
     return residue;
 }
 
-int LuaTargetModSkill::getDistanceLimit(const Player *from, const Card *card) const
+int LuaTargetModSkill::getDistanceLimit(const Player *from, const Card *card, const Player *to) const
 {
     if (distance_limit_func == 0)
         return 0;
@@ -1162,8 +1161,9 @@ int LuaTargetModSkill::getDistanceLimit(const Player *from, const Card *card) co
     SWIG_NewPointerObj(L, this, SWIGTYPE_p_LuaTargetModSkill, 0);
     SWIG_NewPointerObj(L, from, SWIGTYPE_p_Player, 0);
     SWIG_NewPointerObj(L, card, SWIGTYPE_p_Card, 0);
+    SWIG_NewPointerObj(L, to, SWIGTYPE_p_Player, 0);
 
-    int error = lua_pcall(L, 3, 1, 0);
+    int error = lua_pcall(L, 4, 1, 0);
     if (error) {
         Error(L);
         return 0;
@@ -1479,6 +1479,70 @@ QString LuaViewAsSkill::getExpandPile() const
         const char *result = lua_tostring(L, -1);
         lua_pop(L, 1);
         return QString(QLatin1String(result));
+    }
+}
+
+QStringList LuaViewAsSkill::getViewAsCardNames(const QList<const Card *> &cards) const
+{
+    if (vs_card_names == 0)
+        return ViewAsSkill::getViewAsCardNames(cards);
+
+    lua_State *L = Sanguosha->getLuaState();
+
+    lua_rawgeti(L, LUA_REGISTRYINDEX, vs_card_names);
+
+    pushSelf(L);
+
+    lua_createtable(L, cards.length(), 0);
+    for (int i = 0; i < cards.length(); ++i) {
+        const Card *card = cards[i];
+        SWIG_NewPointerObj(L, card, SWIGTYPE_p_Card, 0);
+        lua_rawseti(L, -2, i + 1);
+    }
+
+    int error = lua_pcall(L, 2, 1, 0);
+    if (error) {
+        Error(L);
+        return ViewAsSkill::getViewAsCardNames(cards);
+    } else {
+        QString card_list_str = lua_tostring(L, -1);
+        lua_pop(L, 1);
+		if (card_list_str.isEmpty())
+			return QStringList();
+
+        QStringList card_list = card_list_str.split("+");
+        return card_list;
+    }
+}
+
+bool LuaViewAsSkill::isEnabledtoViewAsCard(const QString &button_name, const QList<const Card *> &selected) const
+{
+    if (enabled_to_vs_card == 0)
+        return ViewAsSkill::isEnabledtoViewAsCard(button_name, selected);
+
+    lua_State *L = Sanguosha->getLuaState();
+
+    lua_rawgeti(L, LUA_REGISTRYINDEX, enabled_to_vs_card);
+
+    pushSelf(L);
+
+    lua_pushstring(L, button_name.toLatin1());
+
+    lua_createtable(L, selected.length(), 0);
+    for (int i = 0; i < selected.length(); ++i) {
+        const Card *card = selected[i];
+        SWIG_NewPointerObj(L, card, SWIGTYPE_p_Card, 0);
+        lua_rawseti(L, -2, i + 1);
+    }
+
+    int error = lua_pcall(L, 3, 1, 0);
+    if (error) {
+        Error(L);
+        return false;
+    } else {
+        bool result = lua_toboolean(L, -1);
+        lua_pop(L, 1);
+        return result;
     }
 }
 

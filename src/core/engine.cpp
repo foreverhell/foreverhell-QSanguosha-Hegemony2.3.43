@@ -99,9 +99,6 @@ Engine::Engine()
         addPackage(name);
 
     metaobjects.insert("TransferCard", &TransferCard::staticMetaObject);
-    metaobjects.insert("HalfMaxHpCard", &HalfMaxHpCard::staticMetaObject);
-    metaobjects.insert("CompanionCard", &CompanionCard::staticMetaObject);
-    metaobjects.insert("FirstShowCard", &FirstShowCard::staticMetaObject);
 
     transfer = new TransferSkill;
 
@@ -124,7 +121,7 @@ Engine::Engine()
 
     BanPair::loadBanPairs();
 
-    connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &Engine::deleteLater);
+    connect(qApp, &QApplication::aboutToQuit, this, &Engine::deleteLater);
 
     foreach (const Skill *skill, skills) {
         Skill *mutable_skill = const_cast<Skill *>(skill);
@@ -207,6 +204,8 @@ void Engine::addSkills(const QList<const Skill *> &all_skills)
             maxcards_skills << qobject_cast<const MaxCardsSkill *>(skill);
         else if (skill->inherits("TargetModSkill"))
             targetmod_skills << qobject_cast<const TargetModSkill *>(skill);
+        else if (skill->inherits("InvaliditySkill"))
+            invalidity_skills << qobject_cast<const InvaliditySkill *>(skill);
         else if (skill->inherits("AttackRangeSkill"))
             attackrange_skills << qobject_cast<const AttackRangeSkill *>(skill);
         else if (skill->inherits("TriggerSkill")) {
@@ -230,6 +229,11 @@ QList<const MaxCardsSkill *> Engine::getMaxCardsSkills() const
 QList<const TargetModSkill *> Engine::getTargetModSkills() const
 {
     return targetmod_skills;
+}
+
+QList<const InvaliditySkill *> Engine::getInvaliditySkills() const
+{
+    return invalidity_skills;
 }
 
 QList<const AttackRangeSkill *> Engine::getAttackRangeSkills() const
@@ -293,7 +297,7 @@ void Engine::addPackage(Package *package)
         } else {
             QString class_name = card->metaObject()->className();
             metaobjects.insert(class_name, card->metaObject());
-            className2objectName.insert(class_name, card->objectName());
+            className2objectName.insert(card->objectName(), class_name);
         }
     }
 
@@ -435,6 +439,17 @@ const Skill *Engine::getMainSkill(const QString &skill_name) const
             if (name == skill_name) return getSkill(key);
     }
     return skill;
+}
+
+QString Engine::getSkillTranslate(const QString &skill_name) const
+{
+    QString translate_name = Sanguosha->translate(skill_name);
+    if (translate(skill_name) == skill_name) {
+        const Skill *main_skill = getMainSkill(skill_name);
+        if (main_skill != NULL && Sanguosha->translate(main_skill->objectName()) != main_skill->objectName())
+            translate_name = Sanguosha->translate(main_skill->objectName());
+    }
+    return translate_name;
 }
 
 const General *Engine::getGeneral(const QString &name) const
@@ -633,10 +648,10 @@ Card *Engine::cloneCard(const QString &name, Card::Suit suit, int number, const 
     } else {
         const QMetaObject *meta = metaobjects.value(name, NULL);
         if (meta == NULL)
-            meta = metaobjects.value(className2objectName.key(name, QString()), NULL);
+            meta = metaobjects.value(className2objectName.value(name, name), NULL);
         if (meta) {
             QObject *card_obj = meta->newInstance(Q_ARG(Card::Suit, suit), Q_ARG(int, number));
-            card_obj->setObjectName(className2objectName.value(name, name));
+            card_obj->setObjectName(name);
             card = qobject_cast<Card *>(card_obj);
         }
     }
@@ -664,7 +679,7 @@ SkillCard *Engine::cloneSkillCard(const QString &name) const
 #ifndef USE_BUILDBOT
 QSanVersionNumber Engine::getVersionNumber() const
 {
-    return QSanVersionNumber(2, 0, 0);
+    return QSanVersionNumber(2, 3, 43);
 }
 #endif
 
@@ -783,6 +798,11 @@ QString Engine::getSetupString() const
         flags.append("M");
     if (Config.RewardTheFirstShowingPlayer)
         flags.append("S");
+    if (Config.ViewNextPlayerDeputyGeneral)
+        flags.append("V");
+    if (Config.BattleRoyalMode)
+        flags.append("Z");
+
     if (!Config.value("LordAllowsMajority", true).toBool())
         flags.append("L");
 
@@ -966,19 +986,10 @@ QList<int> Engine::getRandomCards() const
     else
         list.removeOne(162);
 
-    int six_dragons = -1;
-    int zhua_huang_fei_dian = -1;
-    foreach (int id, list) {
-        const Card *card = getEngineCard(id);
-        if (card->objectName() == "SixDragons") six_dragons = id;
-        if (card->objectName() == "ZhuaHuangFeiDian") zhua_huang_fei_dian = id;
-    }
-    if (six_dragons >= 0) {
-        if (card_conversions.contains("SixDragon") || card_conversions.contains("SixDragons"))
-            list.removeOne(zhua_huang_fei_dian);
-        else
-            list.removeOne(six_dragons);
-    }
+    if (card_conversions.contains("SixDragons"))
+        list.removeOne(70);
+    else
+        list.removeOne(163);
 
     qShuffle(list);
 
@@ -1058,15 +1069,15 @@ const ViewAsSkill *Engine::getViewAsSkill(const QString &skill_name) const
     else if (skill->inherits("TriggerSkill")) {
         const TriggerSkill *trigger_skill = qobject_cast<const TriggerSkill *>(skill);
         return trigger_skill->getViewAsSkill();
-    } else if (skill->inherits("DistanceSkill")) {
-        const DistanceSkill *distance_skill = qobject_cast<const DistanceSkill *>(skill);
-        return distance_skill->getViewAsSkill();
     } else
         return NULL;
 }
 
 const ProhibitSkill *Engine::isProhibited(const Player *from, const Player *to, const Card *card, const QList<const Player *> &others) const
 {
+    if (card && card->isKindOf("Collateral") && others.length() == 1)
+        return NULL;
+
     foreach (const ProhibitSkill *skill, prohibit_skills) {
         if (skill->isProhibited(from, to, card, others))
             return skill;
@@ -1107,24 +1118,26 @@ int Engine::correctDistance(const Player *from, const Player *to) const
     return correct;
 }
 
-int Engine::correctMaxCards(const ServerPlayer *target, bool fixed, MaxCardsType::MaxCardsCount type) const
+int Engine::correctMaxCards(const Player *target, bool fixed) const
 {
-    int extra = 0;
-
-    foreach (const MaxCardsSkill *skill, maxcards_skills) {
-        if (fixed) {
-            int f = skill->getFixed(target, type);
-            if (f > extra)
-                extra = f;
-        } else {
-            extra += skill->getExtra(target, type);
+    if (fixed) {
+        int max = -1;
+        foreach (const MaxCardsSkill *skill, maxcards_skills) {
+            int f = skill->getFixed(target);
+            if (f > max) max = f;
         }
+        return max;
+    } else {
+        int extra = 0;
+        foreach(const MaxCardsSkill *skill, maxcards_skills)
+            extra += skill->getExtra(target);
+        return extra;
     }
-
-    return extra;
+    return 0;
 }
 
-int Engine::correctCardTarget(const TargetModSkill::ModType type, const Player *from, const Card *card) const
+
+int Engine::correctCardTarget(const TargetModSkill::ModType type, const Player *from, const Card *card, const Player *to) const
 {
     int x = 0;
 
@@ -1132,7 +1145,7 @@ int Engine::correctCardTarget(const TargetModSkill::ModType type, const Player *
         foreach (const TargetModSkill *skill, targetmod_skills) {
             ExpPattern p(skill->getPattern());
             if (p.match(from, card)) {
-                int residue = skill->getResidueNum(from, card);
+                int residue = skill->getResidueNum(from, card, to);
                 if (residue >= 998) return residue;
                 x += residue;
             }
@@ -1141,7 +1154,7 @@ int Engine::correctCardTarget(const TargetModSkill::ModType type, const Player *
         foreach (const TargetModSkill *skill, targetmod_skills) {
             ExpPattern p(skill->getPattern());
             if (p.match(from, card)) {
-                int distance_limit = skill->getDistanceLimit(from, card);
+                int distance_limit = skill->getDistanceLimit(from, card, to);
                 if (distance_limit >= 998) return distance_limit;
                 x += distance_limit;
             }
@@ -1158,6 +1171,14 @@ int Engine::correctCardTarget(const TargetModSkill::ModType type, const Player *
     return x;
 }
 
+bool Engine::correctSkillValidity(const Player *player, const Skill *skill) const
+{
+    foreach (const InvaliditySkill *is, invalidity_skills) {
+        if (!is->isSkillValid(player, skill))
+            return false;
+    }
+    return true;
+}
 
 int Engine::correctAttackRange(const Player *target, bool include_weapon, bool fixed) const
 {

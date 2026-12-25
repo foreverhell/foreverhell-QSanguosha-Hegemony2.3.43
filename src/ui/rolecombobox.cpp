@@ -38,6 +38,7 @@ void RoleComboBox::mousePressEvent(QGraphicsSceneMouseEvent *event)
     }
     QStringList kingdoms = Sanguosha->getKingdoms();
     kingdoms.removeAll("god");
+    kingdoms.removeAll("careerist");
     foreach (const QString &kingdom, kingdoms) {
         if (G_COMMON_LAYOUT.m_rolesRect.value(kingdom, QRect()).contains(point)) {
             kingdoms_excluded[kingdom] = !kingdoms_excluded.value(kingdom);
@@ -66,12 +67,17 @@ void RoleComboBox::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QW
     double scale = G_ROOM_LAYOUT.scale;
     if (!fixed_role.isEmpty()) {
         QPixmap pix;
-        pix.load(QString("image/system/roles/%1.png").arg(fixed_role));
+        QString file = "image/system/roles/%1.png";
+        if (m_player && m_player->isBigKingdomPlayer())
+            file = "image/system/roles/big/%1.png";
+
+        pix.load(file.arg(fixed_role));
         painter->drawPixmap(0, 0, (int)(pix.width() * scale),(int)(pix.height() * scale), pix);
         return;
     }
     QStringList kingdoms = Sanguosha->getKingdoms();
     kingdoms.removeAll("god");
+    kingdoms.removeAll("careerist");
     if (!expanding) {
         if (circle) {
             QPixmap pix;
@@ -108,16 +114,22 @@ QRectF RoleComboBox::boundingRect() const
     return QRectF(rect.x(), rect.y(), (int)(rect.width() * scale), (int)(rect.height() * scale));
 }
 
-RoleComboBox::RoleComboBox(QGraphicsItem *photo, bool circle)
-    : QGraphicsObject(photo), circle(circle), expanding(false)
+RoleComboBox::RoleComboBox(QGraphicsItem *photo, ClientPlayer *player, bool circle)
+    : QGraphicsObject(photo), m_player(player), circle(circle), expanding(false)
 {
     QStringList kingdoms = Sanguosha->getKingdoms();
     kingdoms.removeAll("god");
+    kingdoms.removeAll("careerist");
     foreach(const QString &kingdom, kingdoms)
         kingdoms_excluded[kingdom] = false;
-
     connect(RoomSceneInstance, &RoomScene::cancel_role_box_expanding, this, &RoleComboBox::mouseClickedOutside);
     setAcceptedMouseButtons(Qt::LeftButton);
+}
+
+void RoleComboBox::setPlayer(ClientPlayer *player)
+{
+    m_player = player;
+    update();
 }
 
 void RoleComboBox::fix(const QString &role)

@@ -63,7 +63,7 @@ public:
         AskForCardChosen = 0x010011,
         AskForSuit = 0x010012,
         AskForMoveCards = 0x000013,
-        GlobalCardChosen = 0x000014,
+        AskForTransferFieldCard = 0x000014,
 
         RespondingUse = 0x000101,
         RespondingForDiscard = 0x000201,
@@ -106,6 +106,7 @@ public:
     void onPlayerReplyYiji(const Card *card, const Player *to);
     void onPlayerReplyGuanxing(const QList<int> &up_cards, const QList<int> &down_cards);
     void onPlayerReplyMoveCards(const QList<int> &up_cards, const QList<int> &down_cards);
+    void onPlayerReplyFieldCardTransfer(const QList<int> &cards);
     void onPlayerDoGuanxingStep(int from, int to);
     void onPlayerDoMoveCardsStep(int from, int to, bool enable);
     QList<const ClientPlayer *> getPlayers() const;
@@ -115,7 +116,7 @@ public:
     QList<QByteArray> getRecords() const;
     QString getReplayPath() const;
     Replayer *getReplayer() const;
-    QString getPlayerName(const QString &str);
+    QString getPlayerName(const QString &str, bool full_name = false);
     QString getSkillNameToInvoke() const;
     QString getSkillToHighLight() const;
 
@@ -133,6 +134,7 @@ public:
     void arrangeSeats(const QVariant &seats_arr);
     void activate(const QVariant &playerId);
     void startGame(const QVariant &);
+    void startBattle(const QVariant &);
     void hpChange(const QVariant &change_str);
     void maxhpChange(const QVariant &change_str);
     void resetPiles(const QVariant &);
@@ -147,6 +149,8 @@ public:
     void setDashboardShadow(const QVariant &player);
     void warn(const QVariant &);
     void setMark(const QVariant &mark_var);
+    void setIntMark(const QVariant &mark_var);
+    void setStringMark(const QVariant &mark_var);
     void showCard(const QVariant &show_str);
     void log(const QVariant &log_str);
     void speak(const QVariant &speak);
@@ -171,10 +175,13 @@ public:
     void mirrorGuanxingStep(const QVariant &args);
     void mirrorMoveCardsStep(const QVariant &args);
     void setActualGeneral(const QVariant &args);
+    void updateGeneralPile(const QVariant &args);
 
     void fillAG(const QVariant &cards_str);
     void takeAG(const QVariant &take_var);
     void clearAG(const QVariant &);
+
+    void clearGB(const QVariant &);
 
     //interactive server callbacks
     void askForCardOrUseCard(const QVariant &);
@@ -190,12 +197,12 @@ public:
     void askForNullification(const QVariant &);
     void askForPindian(const QVariant &);
     void askForCardChosen(const QVariant &ask_str);
-    void globalCardChosen(const QVariant &ask_str);
     void askForPlayerChosen(const QVariant &players);
     void askForGeneral(const QVariant &);
     void askForYiji(const QVariant &);
     void askForGuanxing(const QVariant &);
     void askForMoveCards(const QVariant &);
+    void askForTransferFieldCard(const QVariant &);
     void showAllCards(const QVariant &);
     void askForGongxin(const QVariant &);
     void askForSurrender(const QVariant &);
@@ -282,8 +289,7 @@ public slots:
     void signup();
     void onPlayerChooseGeneral(const QString &_name);
     void onPlayerMakeChoice(const QString &choice);
-    void onPlayerChooseCard(int index, int card_id = -2);
-    void onPlayerChooseCards(const QList<int> &ids = QList<int>());
+    void onPlayerChooseCard(const QList<int> &card_ids);
     void onPlayerChooseAG(int card_id);
     void onPlayerChoosePlayer(const QList<const Player *> &players);
     void onPlayerChooseTriggerOrder(const QString &choice);
@@ -342,20 +348,18 @@ private slots:
     //void onPlayerChooseOrder();
 
 signals:
-    void player_mark_changed();
-    void card_updated(int cardId);
     void version_checked(const QString &version_number, const QString &mod_name);
     void server_connected();
     void error_message(const QString &msg);
     void player_added(ClientPlayer *new_player);
     void player_removed(const QString &player_name);
     // choice signal
-    void generals_got(const QStringList &generals, const bool single_result, const bool can_convert);
+    void generals_got(const QStringList &generals, const bool single_result, const bool can_convert, const bool same_kingdom);
     void kingdoms_got(const QStringList &kingdoms);
     void suits_got(const QStringList &suits);
     void options_got(const QString &skillName, const QStringList &options, const QStringList &all_options);
     void cards_got(const ClientPlayer *player, const QString &flags, const QString &reason, bool handcard_visible,
-        Card::HandlingMethod method, QList<int> disabled_ids, QList<int> handcards);
+        Card::HandlingMethod method, QList<int> disabled_ids, QList<int> handcards, int min_num, int max_num);
     void roles_got(const QString &scheme, const QStringList &roles);
     void directions_got();
     void orders_got(QSanProtocol::Game3v3ChooseOrderCommand reason);
@@ -389,6 +393,7 @@ signals:
     void card_used();
 
     void game_started();
+    void battle_started();
     void game_over();
     void standoff();
     void event_received(const QVariant &);
@@ -418,6 +423,8 @@ signals:
     void ag_taken(ClientPlayer *taker, int card_id, bool move_cards);
     void ag_cleared();
 
+    void gb_cleared();
+
     void generals_filled(const QStringList &general_names);
     void general_taken(const QString &who, const QString &name, const QString &rule);
     void general_asked();
@@ -430,6 +437,7 @@ signals:
 
     void start_in_xs();
 
+    void card_updated(int cardId);
     void head_preshowed();
     void deputy_preshowed();
 
@@ -438,6 +446,9 @@ signals:
     void startPindian(const QString &requestor, const QString &reason, const QStringList &targets);
     void onPindianReply(const QString &who, int card_id);
     void pindianSuccess(int type, int index);
+
+    void fieldcardtransfer(const ClientPlayer *playerA, const ClientPlayer *playerB, const QString &reason, bool equipArea, bool judgingArea);
+
 };
 
 extern Client *ClientInstance;

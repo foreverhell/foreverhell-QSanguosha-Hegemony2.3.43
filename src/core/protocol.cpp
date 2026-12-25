@@ -35,8 +35,6 @@ bool QSanProtocol::Countdown::tryParse(const QVariant &var)
         return false;
 
     JsonArray val = var.value<JsonArray>();
-    if (val.isEmpty())
-        return false;
 
     //compatible with old JSON representation of Countdown
     if (JsonUtils::isString(val[0])) {

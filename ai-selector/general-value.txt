@@ -1,12 +1,12 @@
 lord_caocao							11
 caocao								7
 simayi								8
-xiahoudun							8
+xiahoudun							7
 zhangliao							8
 xuchu								6
 guojia								9
 zhenji								9
-xiahouyuan							5
+xiahouyuan							6
 zhanghe								6
 xuhuang								6
 caoren								5
@@ -15,7 +15,7 @@ xunyu								7
 caopi								10
 yuejin								5
 dengai								7
-caohong	   							5
+caohong	   							4
 lidian								8
 zangba								4
 xunyou								9
@@ -42,7 +42,7 @@ zhurong								6
 ganfuren							6
 jiangwei							5
 jiangwanfeiyi						8
-mifuren								5
+mifuren								4
 madai								7
 shamoke								9
 masu								5
@@ -100,9 +100,9 @@ lijueguosi							7
 new_zuoci							10
 yuanshu								8
 zhangxiu							8
-yanbaihu							5
+yanbaihu							4
 huangzu								7
-zhonghui							8
+zhonghui							9
 simazhao							9
 sunchen								7
 gongsunyuan							8
@@ -111,18 +111,17 @@ tangzi								7
 zhanglu								6
 mifangfushiren						5
 liuqi								7
-shixie								9
-xuyou								8
+shixie								4
+xuyou								9
 xiahouba							6
 panjun								8
 wenqin								8
-pengyang							0
+pengyang							7
 sufei								5
 jianggan							7
 zhouyi								8
 nanhualaoxian						9
-lvlingqi							8
-yangwan								8
+lvlingqi							9
 huaxin								9
 luyusheng							6
 zongyux								5
@@ -141,18 +140,8 @@ yangxiu								7
 zumao								5
 fuwan								7
 chendao								8
-maliang								6
-huaxiong							6
-zhangchunhua						6
 tianyu								7
-liufuren							8
-yijibo								7
-zhangyi								6
-chengpu								6
-chengyu								7
-xiahoushang							0
-guyong								0
-liyan								7
+maliang								6
 duyu								9
 
 

@@ -105,7 +105,7 @@ QWidget *ServerDialog::createBasicTab()
 
     hegemony_maxchoice_label = new QLabel(tr("Upperlimit for hegemony"));
     hegemony_maxchoice_spinbox = new QSpinBox;
-    hegemony_maxchoice_spinbox->setRange(5, 7); //wait for a new extension
+    hegemony_maxchoice_spinbox->setRange(5, 9); //wait for a new extension
     hegemony_maxchoice_spinbox->setValue(Config.value("HegemonyMaxChoice", 7).toInt());
 #endif
 
@@ -270,7 +270,7 @@ QWidget *ServerDialog::createAdvancedTab()
 #ifdef Q_OS_ANDROID
     hegemony_maxchoice_spinbox->setMinimumHeight(80);
 #endif
-    hegemony_maxchoice_spinbox->setRange(5, 7); //wait for a new extension
+    hegemony_maxchoice_spinbox->setRange(5, 9); //wait for a new extension
     hegemony_maxchoice_spinbox->setValue(Config.value("HegemonyMaxChoice", 7).toInt());
 #endif
     address_edit = new QLineEdit;
@@ -314,6 +314,10 @@ QWidget *ServerDialog::createConversionTab()
 
     lord_allows_majority = new QCheckBox(tr("Living lords exempt their kingdom from the half-player limit"));
     lord_allows_majority->setChecked(Config.value("LordAllowsMajority", true).toBool());
+    battle_royal_peach = new QComboBox;
+    battle_royal_peach->addItem(tr("Peach as Slash or Jink"), false);
+    battle_royal_peach->addItem(tr("Peach as Analeptic"), true);
+    battle_royal_peach->setCurrentIndex(Config.value("BattleRoyalPeachAsWine", false).toBool() ? 1 : 0);
 
     convert_ds_to_dp = new QCheckBox(tr("Convert DoubleSword to DragonPhoenix"));
     convert_ds_to_dp->setChecked(Config.value("CardConversions").toStringList().contains("DragonPhoenix") || enable_lord);
@@ -327,33 +331,27 @@ QWidget *ServerDialog::createConversionTab()
     convert_ss_to_lp->setChecked(Config.value("CardConversions").toStringList().contains("LuminousPearl") || enable_lord);
     convert_ss_to_lp->setDisabled(enable_lord);
 
+    convert_zhfd_to_sd = new QCheckBox(tr("Convert ZhuaHuangFeiDian to SixDragons"));
+    convert_zhfd_to_sd->setChecked(Config.value("CardConversions").toStringList().contains("SixDragons") || enable_lord);
+    convert_zhfd_to_sd->setDisabled(enable_lord);
+
     connect(convert_lord, &QCheckBox::toggled, convert_ds_to_dp, &QCheckBox::setChecked);
     connect(convert_lord, &QCheckBox::toggled, convert_ds_to_dp, &QCheckBox::setDisabled);
     connect(convert_lord, &QCheckBox::toggled, convert_jf_to_ps, &QCheckBox::setChecked);
     connect(convert_lord, &QCheckBox::toggled, convert_jf_to_ps, &QCheckBox::setDisabled);
     connect(convert_lord, &QCheckBox::toggled, convert_ss_to_lp, &QCheckBox::setChecked);
     connect(convert_lord, &QCheckBox::toggled, convert_ss_to_lp, &QCheckBox::setDisabled);
-
-    convert_six_dragons = new QCheckBox(tr("Replace Zhua Huang Fei Dian with Six Dragons"));
-    const QStringList conversions = Config.value("CardConversions").toStringList();
-    convert_six_dragons->setChecked(enable_lord || conversions.contains("SixDragon") || conversions.contains("SixDragons"));
-    convert_six_dragons->setDisabled(enable_lord);
-    connect(convert_lord, &QCheckBox::toggled, convert_six_dragons, &QCheckBox::setChecked);
-    connect(convert_lord, &QCheckBox::toggled, convert_six_dragons, &QCheckBox::setDisabled);
+    connect(convert_lord, &QCheckBox::toggled, convert_zhfd_to_sd, &QCheckBox::setChecked);
+    connect(convert_lord, &QCheckBox::toggled, convert_zhfd_to_sd, &QCheckBox::setDisabled);
 
     QWidget *widget = new QWidget;
     layout->addWidget(convert_lord);
     layout->addWidget(lord_allows_majority);
-
-    battle_royal_peach = new QComboBox;
-    battle_royal_peach->addItem(tr("Peach as Slash or Jink"), false);
-    battle_royal_peach->addItem(tr("Peach as Analeptic"), true);
-    battle_royal_peach->setCurrentIndex(Config.value("BattleRoyalPeachAsWine", false).toBool() ? 1 : 0);
     layout->addLayout(HLay(new QLabel(tr("Peach in battle royal")), battle_royal_peach));
     layout->addWidget(convert_ds_to_dp);
     layout->addWidget(convert_jf_to_ps);
     layout->addWidget(convert_ss_to_lp);
-    layout->addWidget(convert_six_dragons);
+    layout->addWidget(convert_zhfd_to_sd);
     widget->setLayout(layout);
     return widget;
 }
@@ -387,8 +385,13 @@ QWidget *ServerDialog::createMiscTab()
     luck_card_spinbox->setMinimumHeight(80);
 #endif
 
-    reward_the_first_showing_player_checkbox = new QCheckBox(tr("The first player to show general can draw 2 cards"));
+    reward_the_first_showing_player_checkbox = new QCheckBox(tr("Reward the first showing player"));
     reward_the_first_showing_player_checkbox->setChecked(Config.RewardTheFirstShowingPlayer);
+
+    view_next_player_deputy_general_checkbox = new QCheckBox(tr("View next player deputy general"));
+    view_next_player_deputy_general_checkbox->setChecked(Config.ViewNextPlayerDeputyGeneral);
+
+
 #if !defined(Q_OS_IOS) && !defined(Q_OS_ANDROID)
     QGroupBox *ai_groupbox = new QGroupBox(tr("Artificial intelligence"));
     ai_groupbox->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -439,6 +442,7 @@ QWidget *ServerDialog::createMiscTab()
     tablayout->addLayout(HLay(minimize_dialog_checkbox, surrender_at_death_checkbox));
     tablayout->addLayout(HLay(luck_card_label, luck_card_spinbox));
     tablayout->addWidget(reward_the_first_showing_player_checkbox);
+    tablayout->addWidget(view_next_player_deputy_general_checkbox);
 #if !defined(Q_OS_IOS) && !defined(Q_OS_ANDROID)
     tablayout->addWidget(ai_groupbox);
 #endif
@@ -655,6 +659,8 @@ bool ServerDialog::config()
     Config.NullificationCountDown = nullification_spinbox->value();
     Config.EnableMinimizeDialog = minimize_dialog_checkbox->isChecked();
     Config.RewardTheFirstShowingPlayer = reward_the_first_showing_player_checkbox->isChecked();
+    Config.BattleRoyalMode = true;
+    Config.ViewNextPlayerDeputyGeneral = view_next_player_deputy_general_checkbox->isChecked();
     Config.ForbidAddingRobot = forbid_adding_robot_checkbox->isChecked();
     Config.OriginAIDelay = ai_delay_spinbox->value();
     Config.AIDelay = Config.OriginAIDelay;
@@ -690,6 +696,8 @@ bool ServerDialog::config()
     Config.setValue("NullificationCountDown", nullification_spinbox->value());
     Config.setValue("EnableMinimizeDialog", Config.EnableMinimizeDialog);
     Config.setValue("RewardTheFirstShowingPlayer", Config.RewardTheFirstShowingPlayer);
+    Config.setValue("BattleRoyalMode", Config.BattleRoyalMode);
+    Config.setValue("ViewNextPlayerDeputyGeneral", Config.ViewNextPlayerDeputyGeneral);
     Config.setValue("ForbidAddingRobot", Config.ForbidAddingRobot);
     Config.setValue("OriginAIDelay", Config.OriginAIDelay);
     Config.setValue("AlterAIDelayAD", ai_delay_altered_checkbox->isChecked());
@@ -721,7 +729,7 @@ bool ServerDialog::config()
     if (convert_ds_to_dp->isChecked()) card_conversions << "DragonPhoenix";
     if (convert_jf_to_ps->isChecked()) card_conversions << "PeaceSpell";
     if (convert_ss_to_lp->isChecked()) card_conversions << "LuminousPearl";
-    if (convert_six_dragons->isChecked()) card_conversions << "SixDragons";
+    if (convert_zhfd_to_sd->isChecked()) card_conversions << "SixDragons";
     Config.setValue("CardConversions", card_conversions);
 
     return true;

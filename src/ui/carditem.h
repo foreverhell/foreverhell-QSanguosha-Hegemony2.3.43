@@ -100,6 +100,8 @@ public:
     void hideFrame();
     void showAvatar(const General *general, const QString card_name = QString());
     void hideAvatar();
+    void showSmallCard(const QString &card_name);
+    void hideSmallCard();
     void setAutoBack(bool auto_back);
     void setFootnote(const QString &desc);
 
@@ -111,6 +113,21 @@ public:
     {
         m_isSelected = selected;
     }
+
+    inline bool isChosen() const
+    {
+        return m_isChosen;
+    }
+    inline void setChosen(bool selected)
+    {
+        m_isChosen = selected;
+    }
+
+    inline bool isHovered() const
+    {
+        return m_isHovered;
+    }
+
     bool isEquipped() const;
 
     virtual void setFrozen(bool is_frozen, bool update_movable = true);
@@ -160,6 +177,8 @@ protected:
     QMutex m_animationMutex;
     double m_opacityAtHome;
     bool m_isSelected;
+    bool m_isHovered;
+    bool m_isChosen;
     bool _m_isUnknownGeneral;
     int _skinId;
     bool auto_back, frozen;
@@ -178,7 +197,7 @@ protected:
 private:
     int m_cardId;
     const Card *Vcard = NULL;
-    QString _m_frameType, _m_avatarName;
+    QString _m_frameType, _m_avatarName, _m_smallCardName;
     QPointF home_pos;
     bool outerGlowEffectEnabled;
     QColor outerGlowColor;

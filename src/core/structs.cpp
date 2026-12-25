@@ -29,7 +29,7 @@ bool CardsMoveStruct::tryParse(const QVariant &arg)
     if (args.size() != 9) return false;
 
     if ((!JsonUtils::isNumber(args[0]) && !args[0].canConvert<JsonArray>()) ||
-        !JsonUtils::isNumberArray(args, 1, 2) || !JsonUtils::isStringArray(args, 3, 6) || !JsonUtils::isBool(args[7])) return false;
+        !JsonUtils::isNumberArray(args, 1, 2) || !JsonUtils::isStringArray(args, 3, 6)) return false;
 
     if (JsonUtils::isNumber(args[0])) {
         int size = args[0].toInt();
@@ -45,7 +45,6 @@ bool CardsMoveStruct::tryParse(const QVariant &arg)
     to_player_name = args[4].toString();
     from_pile_name = args[5].toString();
     to_pile_name = args[6].toString();
-    is_open_pile = args[7].toBool();
     reason.tryParse(args[8]);
     return true;
 }
@@ -65,7 +64,7 @@ QVariant CardsMoveStruct::toVariant() const
     arg << to_player_name;
     arg << from_pile_name;
     arg << to_pile_name;
-    arg << is_open_pile;
+    arg << false;
     arg << reason.toVariant();
     return arg;
 }
@@ -160,7 +159,7 @@ QString DamageStruct::getReason() const
 }
 
 CardEffectStruct::CardEffectStruct()
-    : card(NULL), from(NULL), to(NULL), multiple(false), nullified(false)
+    : card(NULL), from(NULL), to(NULL), multiple(false), nullified(false), disresponsive(false)
 {
 }
 
@@ -237,7 +236,7 @@ PhaseChangeStruct::PhaseChangeStruct()
 }
 
 CardUseStruct::CardUseStruct()
-    : card(NULL), from(NULL), m_isOwnerUse(true), m_addHistory(true), nullified_list(QStringList())
+    : card(NULL), from(NULL), m_isOwnerUse(true), m_addHistory(true), nullified_list(QStringList()), disresponsive_list(QStringList())
 {
 }
 
@@ -312,21 +311,13 @@ bool CardUseStruct::tryParse(const QVariant &usage, Room *room)
     if (use.size() < 2 || !JsonUtils::isString(use[0]) || !use[1].canConvert<JsonArray>())
         return false;
 
+    card = Card::Parse(use[0].toString());
     JsonArray targets = use[1].value<JsonArray>();
-    QList<ServerPlayer *> parsedTargets;
 
     foreach (const QVariant &target, targets) {
         if (!JsonUtils::isString(target)) return false;
-        ServerPlayer *player = room->findChild<ServerPlayer *>(target.toString());
-        if (!player || parsedTargets.contains(player))
-            return false;
-        parsedTargets << player;
+        this->to << room->findChild<ServerPlayer *>(target.toString());
     }
-    const Card *parsedCard = Card::Parse(use[0].toString());
-    if (!parsedCard)
-        return false;
-    card = parsedCard;
-    to = parsedTargets;
     return true;
 }
 

@@ -80,7 +80,7 @@ public:
     void throwAllMarks(bool visible_only = true);
     void clearOnePrivatePile(const QString &pile_name);
     void clearPrivatePiles();
-    int getMaxCards(MaxCardsType::MaxCardsCount type = MaxCardsType::Max) const;
+    void fillHandCards(int n, const QString &reason = QString());
     void drawCards(int n, const QString &reason = QString());
     bool askForSkillInvoke(const QString &skill_name, const QVariant &data = QVariant(), bool notify_skill = true);
     bool askForSkillInvoke(const Skill *skill, const QVariant &data = QVariant(), bool notify_skill = true);
@@ -90,14 +90,23 @@ public:
     virtual QList<const Card *> getHandcards() const;
     QList<const Card *> getCards(const QString &flags) const;
     DummyCard *wholeHandCards() const;
-    bool hasNullification() const;
+    bool hasNullification();
     PindianStruct *pindianSelect(ServerPlayer *target, const QString &reason, const Card *card1 = NULL);
     PindianStruct *pindianSelect(const QList<ServerPlayer *> &target, const QString &reason, const Card *card1 = NULL);
-    bool pindian(PindianStruct *pd, int index = 1); //pd is deleted after this function
+    PindianStruct *pindianResultStruct(PindianStruct *pd, int index = 1);
+    bool pindianResult(PindianStruct *pd, int index = 1);
+    void pindianFinish(PindianStruct *pd);//pd is deleted at this function
+    bool pindian(ServerPlayer *target, const QString &reason, const Card *card1 = NULL);
+    PindianStruct *pindianStruct(ServerPlayer *target, const QString &reason, const Card *card1 = NULL);
+
+    bool askCommandto(const QString &reason, ServerPlayer *target);
+    int startCommand(const QString &reason, ServerPlayer *target = NULL);
+    bool doCommand(const QString &reason, int index, ServerPlayer *source);
 
     void turnOver();
     void play(QList<Player::Phase> set_phases = QList<Player::Phase>());
     bool changePhase(Player::Phase from, Player::Phase to);
+    void executePhaseEvent();
 
     QList<Player::Phase> &getPhases();
     void skip(Player::Phase phase, bool sendLog = true);
@@ -155,6 +164,14 @@ public:
     void addToPile(const QString &pile_name, QList<int> card_ids, bool open = true, QList<ServerPlayer *> open_players = QList<ServerPlayer *>());
     void addToPile(const QString &pile_name, QList<int> card_ids, bool open, QList<ServerPlayer *> open_players, CardMoveReason reason);
     void pileAdd(const QString &pile_name, QList<int> card_ids);
+    void pileClear(const QString &pile_name);
+
+    void addToGeneralPile(const QString &pile_name, const QString &general_name, bool open = true);
+    void addToGeneralPile(const QString &pile_name, const QStringList &general_names, bool open = true);
+
+    void removeGeneralPile(const QString &pile_name, const QString &general_name, bool open = true);
+    void removeGeneralPile(const QString &pile_name, const QStringList &general_names, bool open = true);
+
     void gainAnExtraTurn();
 
     void copyFrom(ServerPlayer *sp);
@@ -210,6 +227,10 @@ public:
     QSanProtocol::CommandType m_expectedReplyCommand; // Store the command to be sent to the client.
     QVariant m_commandArgs; // Store the command args to be sent to the client.
 
+
+    int getCardUsedTimes(const QString &pattern);
+    int getCardRespondedTimes(const QString &pattern);
+
     // static function
     static bool CompareByActionOrder(ServerPlayer *a, ServerPlayer *b);
 
@@ -219,7 +240,7 @@ public:
     void removeGeneral(bool head_general = true);
     void sendSkillsToOthers(bool head_skill = true);
     void disconnectSkillsFromOthers(bool head_skill = true);
-    bool askForGeneralShow(bool head = true, bool deputy = true, bool all = true, bool refusable = true);
+    bool askForGeneralShow(const QString &reason, bool head = true, bool deputy = true, bool all = true, bool refusable = true, bool change = false);
     void notifyPreshow();
 
     bool inSiegeRelation(const ServerPlayer *skill_owner, const ServerPlayer *victim) const;

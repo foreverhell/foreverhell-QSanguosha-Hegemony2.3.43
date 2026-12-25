@@ -26,6 +26,7 @@ return {
 
 	["#dengai"] = "矫然的壮士",
 	["dengai"] = "邓艾",
+	["designer:dengai"] = "KayaK（淬毒）",
 	["illustrator:dengai"] = "Amo",
 	["tuntian"] = "屯田",
 	[":tuntian"] = "①当你于回合外失去牌后，你可判定。若结果不为红桃，你可将弃牌堆里的此判定牌置于武将牌上（称为“田”）。②你至其他角色的距离-X（X为“田”数）。",
@@ -41,6 +42,7 @@ return {
 
 	["#caohong"] = "魏之福将",
 	["caohong"] = "曹洪",
+	["designer:caohong"] = "韩旭（淬毒）",
 	["illustrator:caohong"] = "YellowKiss",
 	["huyuan"] = "护援",
 	[":huyuan"] = "结束阶段开始时，你可选择：1.将一张非装备牌交给一名角色；2.{将一张装备牌置入一名角色的装备区▶你可弃置一名角色装备区或判定区里的一张牌}。",
@@ -55,6 +57,7 @@ return {
 
 	["#jiangwei"] = "龙的衣钵",
 	["jiangwei"] = "姜维",
+	["designer:jiangwei"] = "KayaK（淬毒）",
 	["illustrator:jiangwei"] = "木美人",
 	["tiaoxin"] = "挑衅",
 	[":tiaoxin"] = "出牌阶段限一次，你可选择攻击范围内有你的一名角色，其需对你使用【杀】，否则你弃置其一张牌。",
@@ -69,6 +72,7 @@ return {
 
 	["#jiangwanfeiyi"] = "社稷股肱",
 	["jiangwanfeiyi"] = "蒋琬＆费祎",
+	["designer:jiangwanfeiyi"] = "淬毒",
 	["&jiangwanfeiyi"] = "蒋琬费祎",
 	["illustrator:jiangwanfeiyi"] = "cometrue",
 	["shengxi"] = "生息",
@@ -79,6 +83,7 @@ return {
 
 	["#jiangqin"] = "祁奚之器",
 	["jiangqin"] = "蒋钦",
+	["designer:jiangqin"] = "淬毒",
 	["illustrator:jiangqin"] = "天空之城",
 	["shangyi"] = "尚义",
 	[":shangyi"] = "出牌阶段限一次，你可令一名其他角色观看你的手牌.你选择：1.观看其手牌并可弃置其中的一张黑色牌；2.观看其所有暗置的武将牌。",
@@ -91,6 +96,7 @@ return {
 
 	["#xusheng"] = "江东的铁壁",
 	["xusheng"] = "徐盛",
+	["designer:xusheng"] = "淬毒",
 	["illustrator:xusheng"] = "天信",
 	["yicheng"] = "疑城",
 	[":yicheng"] = "①当【杀】指定第一个目标后，若使用者为你或与你处于同一队列，（你令）其可摸一张牌▶其弃置一张牌。"..
@@ -100,6 +106,7 @@ return {
 
 	["#yuji"] = "魂绕左右",
 	["yuji"] = "于吉",
+	["designer:yuji"] = "淬毒",
 	["illustrator:yuji"] = "G.G.G.",
 	["qianhuan"] = "千幻",
 	[":qianhuan"] = "①当一名角色受到伤害后，若其与你势力相同且其存活且：有“幻”，你可将与所有“幻”花色均不相同的一张牌置于武将牌上（称为“幻”）；没有“幻”，你可将一张牌置于武将牌上（称为“幻”）。②当一名角色成为基本牌或普通锦囊牌的目标时，若其与你势力相同且目标对应的角色数为1，你可将一张“幻”置入弃牌堆▶你取消此目标。③当延时锦囊牌对应的实体牌移至一名角色的判定区前，若其与你势力相同，你可将一张“幻”置入弃牌堆▶你将此次移动的目标区域改为弃牌堆。",
@@ -109,6 +116,7 @@ return {
 
 	["#hetaihou"] = "弄权之蛇蝎",
 	["hetaihou"] = "何太后",
+	["designer:hetaihou"] = "淬毒",
 	["illustrator:hetaihou"] = "KayaK&木美人",
 	["zhendu"] = "鸩毒",
 	[":zhendu"] = "其他角色的出牌阶段开始时，若其存活，你可弃置一张手牌▶其使用无对应的实体牌的【酒】（使用方法①）▷你对其造成1点普通伤害。",
@@ -118,6 +126,7 @@ return {
 
 	["#lord_liubei"] = "龙横蜀汉",
 	["lord_liubei"] = "君·刘备",
+	["designer:lord_liubei"] = "韩旭",
 	["&lord_liubei"] = "刘备" ,
 	["illustrator:lord_liubei"] = "LiuHeng",
 	["zhangwu"] = "章武",

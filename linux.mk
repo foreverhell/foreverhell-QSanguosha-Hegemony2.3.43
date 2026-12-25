@@ -5,6 +5,8 @@
 #
 #	make -f linux.mk
 #
+# Next time you could just use 'make'
+#
 # This makefile only works for GNU Linux and don't try it on other platforms.
 #
 
@@ -13,29 +15,59 @@ OLDPWD:=$(PWD)
 BUILD:=$(OLDPWD)_build
 DEBUG_BUILD:=$(OLDPWD)_debugbuild
 
-QMAKE ?= qmake
-QMAKE_ARGS ?=
-
-all: $(BUILD)/QSanguosha
+all: sanguosha.qm
 
 debug: debugQSanguosha
 
 debugQSanguosha: $(DEBUG_BUILD)/QSanguosha
-	cp "$(DEBUG_BUILD)/QSanguosha" debugQSanguosha
+	cp $(DEBUG_BUILD)/QSanguosha debugQSanguosha
+	@rm $(DEBUG_BUILD)/QSanguosha
+
+$(BUILD)/libfmodex.so:
+	mkdir -p $(BUILD)
+	@echo "NOTE: if you had installed fmodex please copy the .so file from /usr/local/lib/ to $(BUILD)/libfmodex.so"
+	@ls $@
+
+$(DEBUG_BUILD)/libfmodex.so:
+	mkdir -p $(DEBUG_BUILD)
+	@echo "NOTE: if you had installed fmodex please copy the .so file from /usr/local/lib/ to $(DEBUG_BUILD)/libfmodex.so"
+	@ls $@
+
+swig/sanguosha_wrap.cxx: swig/ai.i swig/card.i swig/list.i swig/luaskills.i swig/native.i swig/naturalvar.i swig/qvariant.i swig/sanguosha.i
+	cd swig && swig -c++ -lua sanguosha.i
 
 $(BUILD)/Makefile: $(OLDPWD)/QSanguosha.pro
-	mkdir -p "$(BUILD)"
-	cd "$(BUILD)" && $(QMAKE) "$(OLDPWD)/QSanguosha.pro" CONFIG+=release $(QMAKE_ARGS)
+	cd $(BUILD) && qmake $(OLDPWD)/QSanguosha.pro "CONFIG+=release"
 
 $(DEBUG_BUILD)/Makefile: $(OLDPWD)/QSanguosha.pro
-	mkdir -p "$(DEBUG_BUILD)"
-	cd "$(DEBUG_BUILD)" && $(QMAKE) "$(OLDPWD)/QSanguosha.pro" CONFIG+=debug $(QMAKE_ARGS)
+	cd $(DEBUG_BUILD) && qmake $(OLDPWD)/QSanguosha.pro "CONFIG+=debug"
 
-$(BUILD)/QSanguosha: $(BUILD)/Makefile
-	$(MAKE) -C "$(BUILD)"
+$(BUILD)/swig/sanguosha_wrap.cxx: swig/sanguosha_wrap.cxx
+	mkdir -p $(BUILD)/swig
+	cp $(PWD)/swig/sanguosha_wrap.cxx $(BUILD)/swig/sanguosha_wrap.cxx
 
-$(DEBUG_BUILD)/QSanguosha: $(DEBUG_BUILD)/Makefile
-	$(MAKE) -C "$(DEBUG_BUILD)"
+$(DEBUG_BUILD)/swig/sanguosha_wrap.cxx: swig/sanguosha_wrap.cxx
+	mkdir -p $(DEBUG_BUILD)/swig
+	cp $(PWD)/swig/sanguosha_wrap.cxx $(DEBUG_BUILD)/swig/sanguosha_wrap.cxx
+
+$(BUILD)/QSanguosha: $(BUILD)/libfmodex.so $(BUILD)/swig/sanguosha_wrap.cxx $(BUILD)/Makefile
+	@echo "PWD is: $(OLDPWD)"
+	@ln -sf linux.mk Makefile
+	cd $(BUILD) && $(MAKE)
+	@rm -f QSanguosha
+	@cp $(BUILD)/QSanguosha QSanguosha
+
+$(DEBUG_BUILD)/QSanguosha: $(DEBUG_BUILD)/libfmodex.so $(DEBUG_BUILD)/swig/sanguosha_wrap.cxx $(DEBUG_BUILD)/Makefile
+	@echo "PWD is: $(OLDPWD)"
+	@ln -sf linux.mk Makefile
+	cd $(DEBUG_BUILD) && $(MAKE)
+	@rm -f QSanguosha
+
+sanguosha.qm: $(BUILD)/QSanguosha sanguosha.ts
+	lupdate QSanguosha.pro
+	lrelease QSanguosha.pro
+	@cp builds/vs2010/sanguosha.qm sanguosha.qm
+	@echo "Well, compile done. Now you can run make install with root "
 
 install: $(BUILD)/QSanguosha
 	mkdir -p $(PREFIX)/games
@@ -54,7 +86,7 @@ install: $(BUILD)/QSanguosha
 	cp -r scenarios $(PREFIX)/share/QSanguosha/.
 	cp -r skins $(PREFIX)/share/QSanguosha/.
 	cp gpl-3.0.txt $(PREFIX)/share/QSanguosha/COPYING
-	cp "$(BUILD)/sanguosha.qm" $(PREFIX)/share/QSanguosha/.
+	cp sanguosha.qm $(PREFIX)/share/QSanguosha/.
 	cp sanguosha.qss $(PREFIX)/share/QSanguosha/.
 
 clean:
@@ -62,6 +94,6 @@ clean:
 
 distclean:
 	-cd $(BUILD) && $(MAKE) distclean
-	rm -f debugQSanguosha
+	rm -f QSanguosha Makefile swig/sanguosha_wrap.cxx sanguosha.qm
 
-.PHONY: all $(BUILD)/QSanguosha $(DEBUG_BUILD)/QSanguosha debug debugQSanguosha
+.PHONY: $(BUILD)/QSanguosha debug

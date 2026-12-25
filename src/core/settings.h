@@ -89,6 +89,8 @@ public:
     QStringList RemovedHiddenGenerals;
 
     bool RewardTheFirstShowingPlayer;
+    bool BattleRoyalMode;
+    bool ViewNextPlayerDeputyGeneral;
 
     // client side
     QString HostAddress;

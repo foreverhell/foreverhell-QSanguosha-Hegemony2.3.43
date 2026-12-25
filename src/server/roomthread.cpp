@@ -111,23 +111,33 @@ void RoomThread::actionNormal(GameRule *game_rule)
 {
     try {
         forever{
-            trigger(TurnStart, room, room->getCurrent());
+            ServerPlayer *current = room->getCurrent();
+            trigger(TurnStart, room, current);
             if (room->isFinished()) break;
-            ServerPlayer *regular_next = qobject_cast<ServerPlayer *>(room->getCurrent()->getNextAlive(1, false));
             while (!room->getTag("ExtraTurnList").isNull()) {
                 QStringList extraTurnList = room->getTag("ExtraTurnList").toStringList();
                 if (!extraTurnList.isEmpty()) {
                     QString extraTurnPlayer = extraTurnList.takeFirst();
                     room->setTag("ExtraTurnList", QVariant::fromValue(extraTurnList));
                     ServerPlayer *next = room->findPlayer(extraTurnPlayer);
-                    room->setCurrent(next);
-                    trigger(TurnStart, room, next);
-                    if (room->isFinished()) break;
+                    if (next != NULL) {
+                        room->setCurrent(next);
+                        trigger(TurnStart, room, next);
+
+                        if (room->isFinished()) break;
+                    }
                 } else
                     room->removeTag("ExtraTurnList");
             }
             if (room->isFinished()) break;
-            room->setCurrent(regular_next);
+            ServerPlayer *next = qobject_cast<ServerPlayer *>(current->getNextAlive(1, false));
+            if (next->getSeat() <= current->getSeat()) {
+                QList<ServerPlayer *> all_players = room->getAllPlayers(true);
+                foreach (ServerPlayer *p, all_players) {
+                    room->clearPlayerMarks(p, "-round");
+                }
+            }
+            room->setCurrent(next);
         }
     }
     catch (TriggerEvent triggerEvent) {
@@ -211,72 +221,8 @@ void RoomThread::run()
 //     return a->getCurrentPriority() > b->getCurrentPriority();
 // }
 
-RoomThread::RevealResolution::RevealResolution(RoomThread *thread, bool enabled)
-    : thread(enabled && !thread->collecting_reveals ? thread : NULL)
-{
-    if (this->thread)
-        thread->collecting_reveals = true;
-}
-
-RoomThread::RevealResolution::~RevealResolution()
-{
-    if (thread) {
-        thread->pending_reveals.clear();
-        thread->collecting_reveals = false;
-    }
-}
-
-void RoomThread::RevealResolution::finish()
-{
-    if (!thread)
-        return;
-
-    RoomThread *owner = thread;
-    QHash<ServerPlayer *, QString> reveals;
-    reveals.swap(owner->pending_reveals);
-    owner->collecting_reveals = false;
-    thread = NULL;
-
-    if (reveals.isEmpty())
-        return;
-
-    QList<ServerPlayer *> players = owner->room->getAllPlayers();
-    ServerPlayer *current = owner->room->getCurrent();
-    if (current && players.removeOne(current))
-        players.prepend(current);
-
-    bool resolved = false;
-    foreach (ServerPlayer *player, players) {
-        if (player->isAlive() && reveals.contains(player)) {
-            QVariant data = reveals.value(player);
-            owner->trigger(GeneralShownFinished, owner->room, player, data);
-            resolved = true;
-        }
-    }
-    if (resolved && !owner->room->getAlivePlayers().isEmpty()) {
-        const QString winner = owner->game_rule->getWinner(owner->room->getAlivePlayers().first());
-        if (!winner.isNull())
-            owner->room->gameOver(winner);
-    }
-}
-
-void RoomThread::notifyGeneralShown(ServerPlayer *player, const QString &positions)
-{
-    RevealResolution resolution(this);
-    QString &pending = pending_reveals[player];
-    foreach (QChar position, positions) {
-        if (!pending.contains(position))
-            pending.append(position);
-    }
-    QVariant data = positions;
-    trigger(GeneralShown, room, player, data);
-    resolution.finish();
-}
-
 bool RoomThread::trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *target, QVariant &data)
 {
-    RevealResolution resolution(this, triggerEvent != TurnStart
-        && triggerEvent != EventPhaseProceeding);
     // push it to event stack
     EventTriplet triplet(triggerEvent, room, target);
     event_stack.push_back(triplet);
@@ -316,12 +262,12 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *ta
                         room->tryPause();
                         if (will_trigger.isEmpty()
                             || skill->getDynamicPriority(triggerEvent) == will_trigger.last()->getDynamicPriority(triggerEvent)) {
+                            skill->record(triggerEvent, room, target, data); //to record something for next.
                             if (can_invoke_huashen_skill) {
                                 QList<ServerPlayer *> zuocis = room->findPlayersBySkillName("huashen");
                                 foreach (ServerPlayer *zuoci, zuocis)
                                     room->setPlayerFlag(zuoci, "HuanshenSkillChecking");
                             }
-                            skill->record(triggerEvent, room, target, data); //to record something for next.
                             TriggerList triggerSkillList = skill->triggerable(triggerEvent, room, target, data);
                             foreach (ServerPlayer *zuoci, room->getAlivePlayers())
                                 room->setPlayerFlag(zuoci, "-HuanshenSkillChecking");
@@ -373,7 +319,7 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *ta
                                 trskill = Sanguosha->getTriggerSkill(skill.split("'").last()); // "sgs1'songwei"
                             if (!trskill)
                                 trskill = Sanguosha->getTriggerSkill(skill.split("->").first()); // "tieqi->sgs4+sgs8+sgs1+sgs2"
-                            if (trskill && (p->hasShownSkill(trskill) || trskill->isGlobal())
+                            if (trskill && (p->hasShownSkill(trskill) || trskill->isGlobal() || trskill->isEquipskill())
                                 && (trskill->getFrequency() == Skill::Compulsory
                                 //|| trskill->getFrequency() == Skill::NotCompulsory //for Paoxia, Anjian, etc.
                                 || trskill->getFrequency() == Skill::Wake)) {
@@ -392,7 +338,7 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *ta
                                 int index = 1; // this index is for UI only
                                 bool cannotSkip = false;
                                 const TriggerSkill *trskill = Sanguosha->getTriggerSkill(realSkillName);
-                                if (trskill && p->hasShownSkill(trskill)
+                                if (trskill && (p->hasShownSkill(trskill) || trskill->isGlobal() || trskill->isEquipskill())
                                     && (trskill->getFrequency() == Skill::Compulsory
                                     //|| trskill->getFrequency() == Skill::NotCompulsory //for Paoxia, Anjian, etc.
                                     || trskill->getFrequency() == Skill::Wake))
@@ -505,7 +451,7 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *ta
                         Q_ASSERT(skill_target && result_skill);
 
                         //----------------------------------------------- TriggerSkill::cost
-                        if (p && !p->hasShownSkill(result_skill))
+                        if (p && !p->hasShownSkill(result_skill) && !result_skill->isEquipskill())
                             p->setFlags("Global_askForSkillCost");           // SkillCost need protect
                         already_triggered.append(name);
 
@@ -514,7 +460,6 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *ta
                             foreach (ServerPlayer *zuoci, zuocis)
                                 room->setPlayerFlag(zuoci, "HuanshenSkillChecking");
                         }
-                        RevealResolution skill_resolution(this);
                         bool do_effect = result_skill->cost(triggerEvent, room, skill_target, data, p);
                         foreach (ServerPlayer *zuoci, room->getAlivePlayers())
                             room->setPlayerFlag(zuoci, "-HuanshenSkillChecking");
@@ -527,28 +472,8 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *ta
                                 bool show = p->showSkill(result_skill->objectName(), position);
                                 if (show) p->tag["JustShownSkill"] = result_skill->objectName();
                                 if (p->hasSkill("huashen")) {
-                                    if (result_skill->getFrequency() == Skill::Frequent || result_skill->getFrequency() == Skill::NotFrequent) {
-                                        QStringList huashens = p->property("Huashens").toString().split("+");
-                                        foreach (QString name, huashens) {
-                                            const General *general = Sanguosha->getGeneral(name);
-                                            if (general && general->hasSkill(result_skill->objectName())) {
-
-                                                LogMessage log;
-                                                log.type = "#dropHuashenDetail";
-                                                log.from = p;
-                                                log.arg = name;
-                                                room->sendLog(log);
-
-                                                huashens.removeOne(name);
-                                                room->setPlayerProperty(p, "Huashens", huashens.join("+"));
-                                                JsonArray arg;
-                                                arg << QSanProtocol::S_GAME_EVENT_HUASHEN << p->objectName() << huashens.join("+");
-                                                room->doBroadcastNotify(QSanProtocol::S_COMMAND_LOG_EVENT, arg);
-                                                room->handleUsedGeneral("-" + name);
-                                                can_invoke_huashen_skill = false;
-                                            }
-                                        }
-                                    }
+                                    if (room->dropHuashenCardbySkillName(p, result_skill->objectName()))
+                                        can_invoke_huashen_skill = false;
                                 }
                             }
                         }
@@ -560,7 +485,6 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *ta
                         //----------------------------------------------- TriggerSkill::effect
                         if (do_effect) {
                             broken = result_skill->effect(triggerEvent, room, skill_target, data, p);
-                            skill_resolution.finish();
                             if (broken) {
                                 if (mainskill != NULL) {
                                     QStringList skill_positions = room->getTag(mainskill->objectName() + p->objectName()).toStringList();    //remove this record before broken
@@ -573,7 +497,6 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *ta
                                 break;
                             }
                         }
-                        skill_resolution.finish();
                         //-----------------------------------------------
                         if (mainskill != NULL) {
                             QStringList skill_positions = room->getTag(mainskill->objectName() + p->objectName()).toStringList();           //remove this record
@@ -733,7 +656,6 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *ta
         throw throwed_event;
     }
 
-    resolution.finish();
     room->tryPause();
     return broken;
 }

@@ -27,6 +27,7 @@ return {
 	--魏
 	["#xunyou"] = "曹魏的谋主",
 	["xunyou"] = "荀攸",
+	["designer:xunyou"] = "淬毒",
 	["illustrator:xunyou"] = "心中一凛",
 	["qice"] = "奇策",
 	[":qice"] = "出牌阶段限一次，你可使用对应的实体牌为你的所有手牌的额定目标数下限不大于你的手牌数的普通锦囊牌▶你可变更。",
@@ -46,6 +47,7 @@ return {
 	-- 群
 	["lijueguosi"] = "李傕＆郭汜",
 	["#lijueguosi"] = "犯祚倾祸",
+	["designer:lijueguosi"] = "千幻",
 	["&lijueguosi"] = "李傕郭汜",
 	["illustrator:lijueguosi"] = "旭",
 	["xiongsuan"] = "凶算",
@@ -56,6 +58,7 @@ return {
 
 	["#new_zuoci"] = "鬼影神道",
 	["new_zuoci"] = "左慈",
+	["designer:new_zuoci"] = "逍遥鱼叔",
 	["illustrator:new_zuoci"] = "吕阳",
 	["yigui"] = "役鬼",
 	[":yigui"] = "①当你明置此武将牌后，若你未发动过此技能，你随机将武将牌堆里的两张牌扣置于武将牌上（称为“魂”）。"..
@@ -85,11 +88,13 @@ return {
 	["shamoke"] = "沙摩柯",
 	["#shamoke"] = "五溪蛮王",
 	["illustrator:shamoke"] = "LiuHeng",
+	["designer:shamoke"] = "韩旭",
 	["jili"] = "蒺藜",
 	[":jili"] = "当牌被使用/打出时，若使用/打出者为你且你于当前回合内使用与打出过的牌数之和为X，你摸X张牌（X为你的攻击范围）。",
 
 	["masu"] = "马谡",
 	["#masu"] = "帷幄经谋",
+	["designer:masu"] = "点点",
 	["illustrator:masu"] = "蚂蚁君",
 	["sanyao"] = "散谣",
 	[":sanyao"] = "出牌阶段限一次，你可弃置一张牌并选择一名体力值最大的角色▶你对其造成1点普通伤害。",
@@ -102,6 +107,7 @@ return {
 	-- 吴
 	["#lingtong"] = "豪情烈胆",
 	["lingtong"] = "凌统",
+	["designer:lingtong"] = "韩旭",
 	["illustrator:lingtong"] = "F.源",
 	["xuanlue"] = "旋略",
 	[":xuanlue"] = "当你失去装备区里的牌后，你可弃置一名其他角色的一张牌。",
@@ -114,6 +120,7 @@ return {
 
 	["lvfan"] = "吕范",
 	["#lvfan"] = "忠笃亮直",
+	["designer:lvfan"] = "韩旭",
 	["illustrator:lvfan"] = "铭zmy",
 	["diaodu"] = "调度",
 	["#diaodu-draw"] = "调度",
@@ -126,6 +133,7 @@ return {
 
 	["#lord_sunquan"] = "虎踞江东",
 	["lord_sunquan"] = "君·孙权",
+	["designer:lord_sunquan"] = "韩旭",
 	["&lord_sunquan"] = "孙权",
 	["illustrator:lord_sunquan"] = "瞌瞌一休",
 	["jiahe"] = "嘉禾",

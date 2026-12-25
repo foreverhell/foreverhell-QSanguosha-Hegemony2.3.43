@@ -43,8 +43,8 @@ Server::Server(QObject *parent)
 
     current = NULL;
 
-    connect(server, &ServerSocket::new_connection, this, &Server::processNewConnection);
-    connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &Server::deleteLater);
+    connect(server, &NativeServerSocket::new_connection, this, &Server::processNewConnection);
+    connect(qApp, &QApplication::aboutToQuit, this, &Server::deleteLater);
 }
 
 void Server::broadcastSystemMessage(const QString &msg)

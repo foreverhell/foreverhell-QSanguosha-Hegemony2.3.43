@@ -32,7 +32,7 @@
 #include <QDir>
 
 Skill::Skill(const QString &name, Frequency frequency)
-    : frequency(frequency), limit_mark(QString()), relate_to_place(QString()), attached_lord_skill(false)
+    : frequency(frequency), limit_mark(QString()), relate_to_place(QString()), attached_kingdom(QString()), attached_lord_skill(false)
 {
     static QChar lord_symbol('$');
 
@@ -57,11 +57,19 @@ bool Skill::isAttachedLordSkill() const
     return attached_lord_skill;
 }
 
+QString Skill::getRelatePlace() const
+{
+    return relate_to_place;
+}
+
 QString Skill::getDescription(bool inToolTip, bool in_game) const
 {
     QString desc;
-    if (!canPreshow())
+    if (canShowInPlay() && getFrequency() != Compulsory)
+        desc.prepend(QString("<font color=gray>(%1)</font><br/>").arg(Sanguosha->translate("canshowinplay")));
+    else if (!canPreshow()) {
         desc.prepend(QString("<font color=gray>(%1)</font><br/>").arg(tr("this skill cannot preshow")));
+    }
 
     QString skill_name = objectName();
 
@@ -249,6 +257,11 @@ bool Skill::canPreshow() const
     return false;
 }
 
+bool Skill::canShowInPlay() const
+{
+    return (getFrequency() == Compulsory);
+}
+
 bool Skill::relateToPlace(bool head) const
 {
     if (head)
@@ -258,17 +271,58 @@ bool Skill::relateToPlace(bool head) const
     return false;
 }
 
+bool Skill::relateToKingdom(const QString &kingdom) const
+{
+    return attached_kingdom.isEmpty() || attached_kingdom == kingdom;
+}
+
+bool Skill::isEquipskill() const
+{
+    return (inherits("WeaponSkill") || inherits("ArmorSkill") || inherits("TreasureSkill"));
+}
+
+bool Skill::buttonVisible(const QString &) const
+{
+    return true;
+}
+
+bool Skill::buttonEnabled(const QString &button_name) const
+{
+    if (button_name.isEmpty()) {
+        if (Sanguosha->currentRoomState()->getCurrentCardUseReason() != CardUseStruct::CARD_USE_REASON_PLAY) {
+            QString pattern = Sanguosha->currentRoomState()->getCurrentCardUsePattern();
+            if (pattern.startsWith(".") || pattern.startsWith("@"))
+                return false;
+        }
+        return true;
+    }
+
+    const Card *card = Sanguosha->cloneCard(button_name, Card::NoSuit, 0);
+    if (card == NULL)
+        return true;
+    if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY)
+        return !Self->isCardLimited(card, Card::MethodUse, false) && card->isAvailable(Self);
+    else {
+        QString pattern = Sanguosha->currentRoomState()->getCurrentCardUsePattern();
+        if (pattern.startsWith(".") || pattern.startsWith("@"))
+            return false;
+        if (pattern == "slash") {
+            return card->isKindOf("Slash");
+        } else if (pattern == "nullification") {
+            return card->isKindOf("Nullification");
+        } else
+            return pattern.contains(button_name);
+    }
+    return false;
+}
+
 ViewAsSkill::ViewAsSkill(const QString &name)
     : Skill(name), response_pattern(QString()), response_or_use(false), expand_pile(QString())
 {
+
 }
 
 QString ViewAsSkill::getGuhuoBox() const
-{
-    return guhuo_type;
-}
-
-QString TriggerSkill::getGuhuoBox() const
 {
     return guhuo_type;
 }
@@ -318,18 +372,86 @@ const ViewAsSkill *ViewAsSkill::parseViewAsSkill(const Skill *skill)
         const ViewAsSkill *view_as_skill = trigger_skill->getViewAsSkill();
         if (view_as_skill != NULL) return view_as_skill;
     }
-    if (skill->inherits("DistanceSkill")) {
-        const DistanceSkill *trigger_skill = qobject_cast<const DistanceSkill *>(skill);
-        Q_ASSERT(trigger_skill != NULL);
-        const ViewAsSkill *view_as_skill = trigger_skill->getViewAsSkill();
-        if (view_as_skill != NULL) return view_as_skill;
-    }
+
     return NULL;
 }
 
 QString ViewAsSkill::getExpandPile() const
 {
     return expand_pile;
+}
+
+QList<int> ViewAsSkill::getExpandCards() const
+{
+    QList<int> pile;
+    QString _expand_pile = getExpandPile();
+    if (_expand_pile.isEmpty())
+        return pile;
+    foreach(QString pile_name, _expand_pile.split(",")) {
+        if (pile_name.startsWith("%")) {
+            pile_name = pile_name.mid(1);
+            foreach(const Player *p, Self->getAliveSiblings())
+                pile += p->getPile(pile_name);
+        } else {
+            pile = Self->getPile(pile_name);
+        }
+    }
+    return pile;
+}
+
+QStringList ViewAsSkill::getViewAsCardNames(const QList<const Card *> &selected) const
+{
+    if (selected.isEmpty() && !inherits("ZeroCardViewAsSkill"))
+        return QStringList();
+
+    QString guhuo_type = getGuhuoBox();
+
+    if (guhuo_type.isEmpty()) return QStringList();
+
+    QStringList names;
+    QList<Card *> cards = Sanguosha->getCards();
+    foreach (const Card *card, cards) {
+        QString name = card->objectName();
+        if (guhuo_type.contains("s")) {
+            if (card->isKindOf("Slash"))
+                name = "slash";
+            if (card->isKindOf("Nullification"))
+                name = "nullification";
+        }
+
+        if (!ServerInfo.Extensions.contains("!" + card->getPackage()) && !names.contains(name)) {
+            if ((guhuo_type.contains("b") && card->isKindOf("BasicCard"))
+                    || (guhuo_type.contains("t") && card->isNDTrick())
+                    || (guhuo_type.contains("d") && card->isKindOf("DelayedTrick")))
+            names << card->objectName();
+        }
+    }
+    return names;
+}
+
+bool ViewAsSkill::isEnabledtoViewAsCard(const QString &button_name, const QList<const Card *> &selected) const
+{
+    Card *card = Sanguosha->cloneCard(button_name, Card::SuitToBeDecided, -1);
+
+    if (card == NULL) return true;
+
+    card->addSubcards(selected);
+
+    if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY)
+        return !Self->isCardLimited(card, Card::MethodUse, false) && card->isAvailable(Self);
+    else {
+        QString pattern = Sanguosha->currentRoomState()->getCurrentCardUsePattern();
+        if (pattern.startsWith(".") || pattern.startsWith("@")) {
+            return false;
+        }
+        if (pattern == "slash") {
+            return card->isKindOf("Slash");
+        } else if (pattern == "nullification") {
+            return card->isKindOf("Nullification");
+        } else
+            return pattern.contains(button_name);
+    }
+    return false;
 }
 
 ZeroCardViewAsSkill::ZeroCardViewAsSkill(const QString &name)
@@ -497,6 +619,11 @@ bool TriggerSkill::effect(TriggerEvent, Room *, ServerPlayer *, QVariant &, Serv
     return false;
 }
 
+QString TriggerSkill::getGuhuoBox() const
+{
+    return guhuo_type;
+}
+
 TriggerSkill::~TriggerSkill()
 {
     if (view_as_skill && !view_as_skill->inherits("LuaViewAsSkill"))
@@ -612,7 +739,12 @@ using namespace HegemonyMode;
 bool ArraySummonSkill::isEnabledAtPlay(const Player *player) const
 {
     if (player->getAliveSiblings().length() < 3) return false;
-    if (player->hasFlag("Global_SummonFailed")) return false;
+
+    QString name = objectName();
+    name[0] = name[0].toUpper();
+    name += "SummonCard";
+    if (player->hasUsed(name)) return false;
+
     if (!player->canShowGeneral(player->inHeadSkills(objectName()) ? "h" : "d")) return false;
     const BattleArraySkill *skill = qobject_cast<const BattleArraySkill *>(Sanguosha->getTriggerSkill(objectName()));
     if (skill) {
@@ -658,12 +790,12 @@ bool ArraySummonSkill::isEnabledAtPlay(const Player *player) const
     return false;
 }
 
-int MaxCardsSkill::getExtra(const ServerPlayer *, MaxCardsType::MaxCardsCount) const
+int MaxCardsSkill::getExtra(const Player *) const
 {
     return 0;
 }
 
-int MaxCardsSkill::getFixed(const ServerPlayer *, MaxCardsType::MaxCardsCount) const
+int MaxCardsSkill::getFixed(const Player *) const
 {
     return -1;
 }
@@ -676,33 +808,7 @@ ProhibitSkill::ProhibitSkill(const QString &name)
 DistanceSkill::DistanceSkill(const QString &name)
     : Skill(name, Skill::Compulsory)
 {
-    view_as_skill = new ShowDistanceSkill(objectName());
-}
 
-const ViewAsSkill *DistanceSkill::getViewAsSkill() const
-{
-    return view_as_skill;
-}
-
-ShowDistanceSkill::ShowDistanceSkill(const QString &name)
-    : ZeroCardViewAsSkill(name)
-{
-}
-
-const Card *ShowDistanceSkill::viewAs() const
-{
-    SkillCard *card = Sanguosha->cloneSkillCard("ShowMashu");
-    card->setShowSkill(objectName());
-    return card;
-}
-
-bool ShowDistanceSkill::isEnabledAtPlay(const Player *player) const
-{
-    const DistanceSkill *skill = qobject_cast<const DistanceSkill *>(Sanguosha->getSkill(objectName()));
-    if (skill) {
-        if (!player->hasShownSkill(skill->objectName())) return true;
-    }
-    return false;
 }
 
 MaxCardsSkill::MaxCardsSkill(const QString &name)
@@ -721,12 +827,12 @@ QString TargetModSkill::getPattern() const
     return pattern;
 }
 
-int TargetModSkill::getResidueNum(const Player *, const Card *) const
+int TargetModSkill::getResidueNum(const Player *, const Card *, const Player *) const
 {
     return 0;
 }
 
-int TargetModSkill::getDistanceLimit(const Player *, const Card *) const
+int TargetModSkill::getDistanceLimit(const Player *, const Card *, const Player *) const
 {
     return 0;
 }
@@ -741,12 +847,17 @@ SlashNoDistanceLimitSkill::SlashNoDistanceLimitSkill(const QString &skill_name)
 {
 }
 
-int SlashNoDistanceLimitSkill::getDistanceLimit(const Player *from, const Card *card) const
+int SlashNoDistanceLimitSkill::getDistanceLimit(const Player *from, const Card *card, const Player *) const
 {
     if (from->hasSkill(name) && card->getSkillName() == name)
         return 1000;
     else
         return 0;
+}
+
+InvaliditySkill::InvaliditySkill(const QString &name)
+    : Skill(name)
+{
 }
 
 AttackRangeSkill::AttackRangeSkill(const QString &name) : Skill(name, Skill::Compulsory)
@@ -796,6 +907,11 @@ DetachEffectSkill::DetachEffectSkill(const QString &skillname, const QString &pi
     events << EventLoseSkill;
 }
 
+QString DetachEffectSkill::getPileName() const
+{
+    return pile_name;
+}
+
 QStringList DetachEffectSkill::triggerable(TriggerEvent, Room *, ServerPlayer *target, QVariant &data, ServerPlayer * &) const
 {
     if (target && data.toString().split(":").first() == name)
@@ -828,7 +944,7 @@ int WeaponSkill::getPriority() const
 
 bool WeaponSkill::triggerable(const ServerPlayer *target) const
 {
-    if (target == NULL) return false;
+    if (target == NULL || target->isDead()) return false;
     if (target->getMark("Equips_Nullified_to_Yourself") > 0) return false;
     return target->hasWeapon(objectName());
 }
@@ -845,7 +961,7 @@ int ArmorSkill::getPriority() const
 
 bool ArmorSkill::triggerable(const ServerPlayer *target) const
 {
-    if (target == NULL)
+    if (target == NULL || target->isDead())
         return false;
     return target->hasArmorEffect(objectName());
 }
@@ -871,8 +987,8 @@ bool ArmorSkill::cost(Room *room, ServerPlayer *target, QVariant &data) const
         } else if (target->askForSkillInvoke(objectName(), data)) {
             return true;
         }
-        return false;
     }
+    return false;
 }
 
 TreasureSkill::TreasureSkill(const QString &name)
@@ -887,7 +1003,7 @@ int TreasureSkill::getPriority() const
 
 bool TreasureSkill::triggerable(const ServerPlayer *target) const
 {
-    if (target == NULL)
+    if (target == NULL || target->isDead())
         return false;
     return target->hasTreasure(objectName());
 }

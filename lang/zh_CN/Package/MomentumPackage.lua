@@ -26,6 +26,7 @@ return {
 
 	["#lidian"] = "深明大义",
 	["lidian"] = "李典",
+	["designer:lidian"] = "KayaK",
 	["illustrator:lidian"] = "张帅",
 	["xunxun"] = "恂恂",
 	[":xunxun"] = "摸牌阶段开始时，你可将牌堆顶的四张牌扣置入处理区（对你可见）▶你将其中两张牌置于牌堆顶，将其余的牌置于牌堆底。",
@@ -47,6 +48,7 @@ return {
 
 	["#madai"] = "临危受命",
 	["madai"] = "马岱",
+	["designer:madai"] = "凌天翼（韩旭）",
 	["illustrator:madai"] = "Thinking",
 	["mashu_madai"] = "马术",
 	["qianxi"] = "潜袭",
@@ -59,6 +61,7 @@ return {
 
 	["#mifuren"] = "乱世沉香",
 	["mifuren"] = "糜夫人",
+	["designer:mifuren"] = "淬毒",
 	["illustrator:mifuren"] = "木美人",
 	["guixiu"] = "闺秀",
 	[":guixiu"] = "当你明置此武将牌后，你可摸两张牌。当你移除此武将牌后，你回复1点体力。",
@@ -72,6 +75,7 @@ return {
 	
 	["#sunce"] = "江东的小霸王",
 	["sunce"] = "孙策",
+	["designer:sunce"] = "KayaK（韩旭）",
 	["illustrator:sunce"] = "木美人",
 	["jiang"] = "激昂",
 	[":jiang"] = "①当【决斗】或红色【杀】指定第一个目标后，若使用者为你，你可摸一张牌。②当你成为【决斗】或红色【杀】的目标后，你可摸一张牌。",
@@ -90,6 +94,7 @@ return {
 
 	["#chenwudongxi"] = "壮怀激烈",
 	["chenwudongxi"] = "陈武＆董袭",
+	["designer:chenwudongxi"] = "淬毒",
 	["&chenwudongxi"] = "陈武董袭",
 	["illustrator:chenwudongxi"] = "地狱许",
 	["duanxie"] = "断绁",
@@ -99,6 +104,7 @@ return {
 
 	["#dongzhuo"] = "魔王",
 	["dongzhuo"] = "董卓",
+	["designer:dongzhuo"] = "KayaK（韩旭）",
 	["illustrator:dongzhuo"] = "巴萨小马",
 	["hengzheng"] = "横征",
 	[":hengzheng"] = "摸牌阶段开始时，若你的体力值为1或你没有手牌，且有区域里有牌的其他角色，你可令额定摸牌数改为0并选择所有其他角色▶你获得这些角色各自区域里的一张牌。",
@@ -111,6 +117,7 @@ return {
 
 	["#zhangren"] = "索命神射",
 	["zhangren"] = "张任",
+	["designer:zhangren"] = "淬毒",
 	["illustrator:zhangren"] = "DH",
 	["chuanxin"] = "穿心",
 	[":chuanxin"] = "当你于出牌阶段内因执行你使用的【杀】或【决斗】的效果而对一名角色造成伤害时，若其与你势力不同或若你明置后会与其势力不同，且其有副将，你可防止此伤害▶其选择：1.弃置装备区里的所有牌▶其失去1点体力；2.移除副将的武将牌。",
@@ -124,6 +131,7 @@ return {
 
 	["#lord_zhangjiao"] = "时代的先驱",
 	["lord_zhangjiao"] = "君·张角",
+	["designer:lord_zhangjiao"] = "韩旭",
 	["&lord_zhangjiao"] = "张角" ,
 	["illustrator:lord_zhangjiao"] = "青骑士",
 	["wuxin"] = "悟心",

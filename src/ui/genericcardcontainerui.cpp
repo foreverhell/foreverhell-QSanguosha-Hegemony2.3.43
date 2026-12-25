@@ -59,6 +59,14 @@ CardItem *GenericCardContainer::_createCard(int card_id)
     return item;
 }
 
+CardItem *GenericCardContainer::_createCard(const Card *card)
+{
+    CardItem *item = new CardItem(card);
+    item->setOpacity(0.0);
+    item->setParentItem(this);
+    return item;
+}
+
 void GenericCardContainer::_destroyCard()
 {
     CardItem *card = qobject_cast<CardItem *>(sender());
@@ -83,14 +91,24 @@ void GenericCardContainer::_disperseCards(QList<CardItem *> &cards, QRectF fillR
     int cardWidth = G_COMMON_LAYOUT.m_cardNormalWidth;
     double step = qMin((double)cardWidth, (maxWidth - cardWidth) / (numCards - 1));
     align &= Qt::AlignHorizontal_Mask;
+    bool have_hovered_card = false;
     for (int i = 0; i < numCards; i++) {
         CardItem *card = cards[i];
         double newX = 0;
         if (align == Qt::AlignHCenter)
             newX = fillRegion.center().x() + step * (i - (numCards - 1) / 2.0);
-        else if (align == Qt::AlignLeft)
-            newX = fillRegion.left() + step * i + card->boundingRect().width() / 2.0;
-        else if (align == Qt::AlignRight)
+        else if (align == Qt::AlignLeft) {
+            newX = fillRegion.left() + card->boundingRect().width() / 2.0;
+
+            if (have_hovered_card)
+                newX = newX + step * (i - 1) + cardWidth;
+            else
+                newX = newX + step * i;
+
+            if (card->isHovered() && !card->isFrozen())
+                have_hovered_card = true;
+
+        } else if (align == Qt::AlignRight)
             newX = fillRegion.right() + step * (i - numCards) + card->boundingRect().width() / 2.0;
         else
             continue;
@@ -300,6 +318,7 @@ void PlayerCardContainer::updateAvatar()
             _getAvatarParent());
         _m_avatarArea->setToolTip(QString());
     }
+    _m_roleComboBox->setPlayer(m_player);
     _m_avatarIcon->show();
     _adjustComponentZValues();
 }
@@ -378,7 +397,7 @@ void PlayerCardContainer::updatePhase()
             _getPhaseParent());
         _m_phaseIcon->show();
     } else {
-        if (_m_progressBar) _m_progressBar->hide();
+        //if (_m_progressBar) _m_progressBar->hide();
         if (_m_phaseIcon) _m_phaseIcon->hide();
     }
 }
@@ -393,7 +412,7 @@ void PlayerCardContainer::updateHp()
         _m_saveMeIcon->setVisible(false);
 }
 
-void PlayerCardContainer::updatePile(const QString &pile_name)
+void PlayerCardContainer::updatePile(const QString &pile_name, bool is_card_pile)
 {
     ClientPlayer *player = qobject_cast<ClientPlayer *>(sender());
     if (!player)
@@ -402,22 +421,21 @@ void PlayerCardContainer::updatePile(const QString &pile_name)
     QString treasure_name;
     if (player->getTreasure()) treasure_name = player->getTreasure()->objectName();
 
-    QList<int> pile;
-    if (pile_name == "huashencard") {
-        int n = player->tag["Huashens"].toStringList().length();
-        if (n == 0) return;
-        for (int i = 0; i < n; i ++) {
-            pile.append(i + 1);
-        }
-    } else {
-        pile = player->getPile(pile_name);
-    }
+    int pile_length = 0;
+
+    if (is_card_pile)
+        pile_length = player->getPile(pile_name).length();
+    else
+        pile_length = player->getGeneralPile(pile_name).length();
 
     QString shownpilename = RoomSceneInstance->getCurrentShownPileName();
     if (!shownpilename.isEmpty() && shownpilename == pile_name)
         hidePile();
 
-    if (pile.size() == 0) {
+    if (Self == player && Self->getHandPileList(false).contains(pile_name)) return;
+
+    int new_length = 0;
+    if (pile_length == 0) {
         if (_m_privatePiles.contains(pile_name)) {
             delete _m_privatePiles[pile_name];
             _m_privatePiles[pile_name] = NULL;
@@ -443,12 +461,35 @@ void PlayerCardContainer::updatePile(const QString &pile_name)
                 qWarning("PlayerCardContainer::updatePile: button == NULL");
         }
         QString text = Sanguosha->translate(pile_name);
-        if (pile.length() > 0)
-            text.append(QString("(%1)").arg(pile.length()));
-        button->setText(text);
-        disconnect(button, &QPushButton::pressed, this, &PlayerCardContainer::showPile);
-        connect(button, &QPushButton::pressed, this, &PlayerCardContainer::showPile);
 
+        if (pile_name == "ImperialEdict") {
+            QStringList suits;
+            foreach (int id, player->getPile(pile_name)) {
+                const Card *card = Sanguosha->getCard(id);
+                if (card->isKindOf("ImperialEdict")) continue;
+                QString suit_str = card->getSuitString() + "_char";
+                if (!suits.contains(suit_str))
+                    suits << suit_str;
+            }
+            text.append("[");
+            foreach (QString name, suits) {
+                text.append(Sanguosha->translate(name));
+            }
+            text.append("]");
+        } else
+            text.append(QString("[%1]").arg(pile_length));
+        button->setText(text);
+
+        QFontMetrics fontMetrics(button->font());
+        new_length = fontMetrics.width(text) + 4;
+
+        if (is_card_pile) {
+            disconnect(button, &QPushButton::pressed, this, &PlayerCardContainer::showPile);
+            connect(button, &QPushButton::pressed, this, &PlayerCardContainer::showPile);
+        } else {
+            disconnect(button, &QPushButton::pressed, this, &PlayerCardContainer::showGeneralPile);
+            connect(button, &QPushButton::pressed, this, &PlayerCardContainer::showGeneralPile);
+        }
         disconnect(button, &QPushButton::released, this, &PlayerCardContainer::hidePile);
         connect(button, &QPushButton::released, this, &PlayerCardContainer::hidePile);
     }
@@ -456,18 +497,112 @@ void PlayerCardContainer::updatePile(const QString &pile_name)
     QPoint start = _m_layout->m_privatePileStartPos;
     QPoint step = _m_layout->m_privatePileStep;
     QSize size = _m_layout->m_privatePileButtonSize;
-    QList<QGraphicsProxyWidget *> widgets_t, widgets_p, widgets = _m_privatePiles.values();
-    foreach (QGraphicsProxyWidget *widget, widgets) {
-        if (widget->objectName() == treasure_name)
-            widgets_t << widget;
-        else
-            widgets_p << widget;
-    }
-    widgets = widgets_t + widgets_p;
-    for (int i = 0; i < widgets.length(); i++) {
+
+    QList<QGraphicsProxyWidget *> widgets = _m_privatePiles.values();
+    QPoint coordinate = start;
+
+    for (int i = widgets.length()-1; i >= 0; i--) {
         QGraphicsProxyWidget *widget = widgets[i];
-        widget->setPos(start + i * step);
-        widget->resize(size);
+        if (widget->objectName() == pile_name)
+            widget->resize(QSize(new_length, size.height()));
+        if (coordinate.x() + widget->size().width() > 142)
+            coordinate = QPoint(start.x(), coordinate.y() + step.y() + size.height());
+        widget->setPos(coordinate);
+        coordinate += QPoint(widget->size().width() + step.x(), 0);
+    }
+}
+
+void PlayerCardContainer::updateTip(const QString &pile_name, const QStringList &value)
+{
+    ClientPlayer *player = (ClientPlayer *)sender();
+    if (!player)
+        player = m_player;
+    if (!player) return;
+
+    QString mark_name = pile_name.mid(1);
+    if (mark_name.startsWith("@"))
+        mark_name = mark_name.mid(1);
+    mark_name = mark_name.split("-").first();
+
+    int new_length = 0;
+
+    if (value.isEmpty()) {
+        if (_m_privatePiles.contains(mark_name)) {
+            delete _m_privatePiles[mark_name];
+            _m_privatePiles[mark_name] = NULL;
+            _m_privatePiles.remove(mark_name);
+        }
+    } else {
+        QPushButton *button;
+        if (!_m_privatePiles.contains(mark_name)) {
+            button = new QPushButton;
+            button->setObjectName(mark_name);
+            button->setProperty("private_pile", "true");
+            button->setStyleSheet("background-color:#444444");
+            QGraphicsProxyWidget *button_widget = new QGraphicsProxyWidget(_getPileParent());
+            button_widget->setObjectName(mark_name);
+            button_widget->setWidget(button);
+            _m_privatePiles[mark_name] = button_widget;
+        } else {
+            button = qobject_cast<QPushButton *>((_m_privatePiles[mark_name]->widget()));
+            if (button == NULL)
+                qWarning("PlayerCardContainer::updatePile: button == NULL");
+        }
+
+        QString text = Sanguosha->translate(mark_name);
+
+        if (!pile_name.startsWith("@@")) {
+            text.append("[");
+            foreach (QString name, value) {
+                text.append(Sanguosha->translate(name));
+            }
+            text.append("]");
+        }
+        button->setText(text);
+
+        QFontMetrics fontMetrics(button->font());
+        new_length = fontMetrics.width(text) + 4;
+
+        QList<int> int_mark = player->getIntMark(pile_name);
+        if (!int_mark.isEmpty()) {
+
+            disconnect(button, &QPushButton::pressed, this, &PlayerCardContainer::showIntMark);
+            connect(button, &QPushButton::pressed, this, &PlayerCardContainer::showIntMark);
+
+            disconnect(button, &QPushButton::released, this, &PlayerCardContainer::hidePile);
+            connect(button, &QPushButton::released, this, &PlayerCardContainer::hidePile);
+        }
+
+    }
+
+    QPoint start = _m_layout->m_privatePileStartPos;
+    QPoint step = _m_layout->m_privatePileStep;
+    QSize size = _m_layout->m_privatePileButtonSize;
+    QList<QGraphicsProxyWidget *> widgets = _m_privatePiles.values();
+    QPoint coordinate = start;
+
+    for (int i = widgets.length()-1; i >= 0; i--) {
+        QGraphicsProxyWidget *widget = widgets[i];
+        if (widget->objectName() == mark_name)
+            widget->resize(QSize(new_length, size.height()));
+        if (coordinate.x() + widget->size().width() > 142)
+            coordinate = QPoint(start.x(), coordinate.y() + step.y() + size.height());
+        widget->setPos(coordinate);
+        coordinate += QPoint(widget->size().width() + step.x(), 0);
+    }
+}
+
+void PlayerCardContainer::showIntMark()
+{
+    QPushButton *button = qobject_cast<QPushButton *>(sender());
+    if (button) {
+        const ClientPlayer *player = getPlayer();
+        if (!player) return;
+        QList<int> card_ids = player->getIntMark("@" + button->objectName());
+        card_ids += player->getIntMark("@" + button->objectName() + "-phase");
+        card_ids += player->getIntMark("@" + button->objectName() + "-turn");
+        if (card_ids.isEmpty() || card_ids.contains(-1)) return;
+        RoomSceneInstance->showPile(card_ids, button->objectName());
     }
 }
 
@@ -478,9 +613,21 @@ void PlayerCardContainer::showPile()
         const ClientPlayer *player = getPlayer();
         if (!player) return;
         QList<int> card_ids = player->getPile(button->objectName());
-        if (button->objectName() == "huashencard" && player == Self) RoomSceneInstance->showPile(card_ids, button->objectName(), player);
         if (card_ids.isEmpty() || card_ids.contains(-1)) return;
-        RoomSceneInstance->showPile(card_ids, button->objectName(), player);
+        RoomSceneInstance->showPile(card_ids, button->objectName());
+    }
+}
+
+void PlayerCardContainer::showGeneralPile()
+{
+    QPushButton *button = qobject_cast<QPushButton *>(sender());
+    if (button) {
+        const ClientPlayer *player = getPlayer();
+        if (!player) return;
+        QStringList card_ids = player->getGeneralPile(button->objectName());
+
+        if (card_ids.contains("unknown")) return;
+        RoomSceneInstance->showGeneralPile(card_ids, button->objectName());
     }
 }
 
@@ -653,7 +800,7 @@ void PlayerCardContainer::repaintAll()
 
 void PlayerCardContainer::_createRoleComboBox()
 {
-    _m_roleComboBox = new RoleComboBox(_getRoleComboBoxParent());
+    _m_roleComboBox = new RoleComboBox(_getRoleComboBoxParent(), m_player);
 }
 
 void PlayerCardContainer::_createChainAnimation()
@@ -683,11 +830,16 @@ void PlayerCardContainer::setPlayer(ClientPlayer *player)
         connect(player, &ClientPlayer::drank_changed, this, &PlayerCardContainer::updateDrankState);
         connect(player, &ClientPlayer::action_taken, this, &PlayerCardContainer::refresh);
         connect(player, &ClientPlayer::duanchang_invoked, this, &PlayerCardContainer::refresh);
+
         connect(player, &ClientPlayer::pile_changed, this, &PlayerCardContainer::updatePile);
+        connect(player, &ClientPlayer::tip_changed, this, &PlayerCardContainer::updateTip);
+
         connect(player, &ClientPlayer::kingdom_changed, _m_roleComboBox, &RoleComboBox::fix);
         connect(player, &ClientPlayer::hp_changed, this, &PlayerCardContainer::updateHp);
         connect(player, &ClientPlayer::disable_show_changed, this, &PlayerCardContainer::refresh);
         connect(player, &ClientPlayer::removedChanged, this, &PlayerCardContainer::onRemovedChanged);
+
+        connect(player, &ClientPlayer::update_markcard, this, &PlayerCardContainer::refresh);
 
         QTextDocument *textDoc = m_player->getMarkDoc();
         Q_ASSERT(_m_markItem);
@@ -766,17 +918,17 @@ QPixmap PlayerCardContainer::_getEquipPixmap(const EquipCard *equip)
     QPainter painter(&equipIcon);
     // icon / background
     QRect imageArea = _m_layout->m_equipImageArea;
-    if (equip->isKindOf("Horse"))
+    if (equip->isKindOf("DefensiveHorse") || equip->isKindOf("OffensiveHorse"))
         imageArea = _m_layout->m_horseImageArea;
     painter.drawPixmap(imageArea, _getPixmap(QSanRoomSkin::S_SKIN_KEY_EQUIP_ICON, equip->objectName()));
     // equip suit
     QRect suitArea = _m_layout->m_equipSuitArea;
-    if (equip->isKindOf("Horse"))
+    if (equip->isKindOf("DefensiveHorse") || equip->isKindOf("OffensiveHorse"))
         suitArea = _m_layout->m_horseSuitArea;
     painter.drawPixmap(suitArea, G_ROOM_SKIN.getCardSuitPixmap(realCard->getSuit()));
     // equip point
     QRect pointArea = _m_layout->m_equipPointArea;
-    if (equip->isKindOf("Horse"))
+    if (equip->isKindOf("DefensiveHorse") || equip->isKindOf("OffensiveHorse"))
         pointArea = _m_layout->m_horsePointArea;
     _m_layout->m_equipPointFont.paintText(&painter,
         pointArea,
@@ -797,11 +949,13 @@ void PlayerCardContainer::setFloatingArea(QRect rect)
     if (_getProgressBarParent() == _m_floatingArea) _updateProgressBar();
 }
 
-void PlayerCardContainer::addEquips(QList<CardItem *> &equips)
+void PlayerCardContainer::addEquips(QList<CardItem *> &equips, bool dashbord)
 {
     foreach (CardItem *equip, equips) {
         const EquipCard *equip_card = qobject_cast<const EquipCard *>(equip->getCard()->getRealCard());
         int index = (int)(equip_card->location());
+        if (dashbord && index == 5)
+            index = index-3;//stupid
         Q_ASSERT(_m_equipCards[index] == NULL);
         _m_equipCards[index] = equip;
         connect(equip, &CardItem::mark_changed, this, &PlayerCardContainer::_onEquipSelectChanged);
@@ -830,12 +984,14 @@ void PlayerCardContainer::addEquips(QList<CardItem *> &equips)
     }
 }
 
-QList<CardItem *> PlayerCardContainer::removeEquips(const QList<int> &cardIds)
+QList<CardItem *> PlayerCardContainer::removeEquips(const QList<int> &cardIds, bool dashbord)
 {
     QList<CardItem *> result;
     foreach (int card_id, cardIds) {
         const EquipCard *equip_card = qobject_cast<const EquipCard *>(Sanguosha->getEngineCard(card_id));
         int index = (int)(equip_card->location());
+        if (dashbord && index == 5)
+            index = index-3;
         Q_ASSERT(_m_equipCards[index] != NULL);
         CardItem *equip = _m_equipCards[index];
         equip->setHomeOpacity(0.0);
@@ -1143,7 +1299,7 @@ void PlayerCardContainer::_updateDeathIcon()
 
 void PlayerCardContainer::killPlayer()
 {
-    _m_roleComboBox->fix(m_player->getRole() == "careerist" ? "careerist" : m_player->getKingdom());
+    _m_roleComboBox->fix(m_player->getSeemingKingdom());
     _m_roleComboBox->setEnabled(false);
     _updateDeathIcon();
     _m_saveMeIcon->hide();
@@ -1266,14 +1422,9 @@ void PlayerCardContainer::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
     QGraphicsItem *item1 = getMouseClickReceiver();
     QGraphicsItem *item2 = getMouseClickReceiver2();
     if (_isSelected(item1) || _isSelected(item2)) {
-        if (event->button() == Qt::RightButton && ClientInstance->getStatus() != Client::GlobalCardChosen)
+        if (event->button() == Qt::RightButton)
             setSelected(false);
-        else if (event->button() == Qt::LeftButton) {
-            if (ClientInstance->getStatus() == Client::GlobalCardChosen) {
-                setSelected(true);
-                emit global_selected_changed(getPlayer());
-                return;
-            }
+        else if (event->button() == Qt::LeftButton) {            
             _m_votesGot++;
             setSelected(_m_votesGot <= _m_maxVotes);
             if (_m_votesGot > 1) emit selected_changed();
@@ -1311,9 +1462,8 @@ QVariant PlayerCardContainer::itemChange(GraphicsItemChange change, const QVaria
                 _m_selectedFrame2->show();
             }
         }
-        updateVotes();
-        if (ClientInstance->getStatus() != Client::GlobalCardChosen)
-            emit selected_changed();
+        updateVotes();        
+        emit selected_changed();
     } else if (change == ItemEnabledHasChanged) {
         _m_votesGot = 0;
         emit enable_changed();

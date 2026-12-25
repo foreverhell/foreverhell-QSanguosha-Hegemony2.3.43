@@ -38,12 +38,14 @@ class Button;
 class CardContainer;
 class GuanxingBox;
 class CardChooseBox;
+class FieldCardTransferBox;
 class PindianBox;
 class QSanButton;
 class QGroupBox;
 class ChooseGeneralBox;
 class ChooseOptionsBox;
 class ChooseTriggerOrderBox;
+class ChooseHuashenSkillBox;
 class BubbleChatBox;
 class PlayerCardBox;
 class ChooseSuitBox;
@@ -164,6 +166,8 @@ public:
 
     bool game_started;
 
+    bool battle_started;
+
     void addHeroSkinContainer(HeroSkinContainer *heroSkinContainer);
     HeroSkinContainer *findHeroSkinContainer(const QString &generalName) const;
 
@@ -182,10 +186,10 @@ public slots:
     void keepLoseCardLog(const CardsMoveStruct &move);
     void keepGetCardLog(const CardsMoveStruct &move);
     // choice dialog
-    void chooseGeneral(const QStringList &generals, const bool single_result, const bool can_convert);
+    void chooseGeneral(const QStringList &generals, const bool single_result, const bool can_convert, const bool same_kingdom);
     void chooseSuit(const QStringList &suits);
     void chooseCard(const ClientPlayer *playerName, const QString &flags, const QString &reason,
-        bool handcard_visible, Card::HandlingMethod method, QList<int> disabled_ids, QList<int> handcards);
+        bool handcard_visible, Card::HandlingMethod method, QList<int> disabled_ids, QList<int> handcards, int min_num, int max_num);
     void chooseKingdom(const QStringList &kingdoms);
     void chooseOption(const QString &skillName, const QStringList &options, const QStringList &all_options);
     //void chooseOrder(QSanProtocol::Game3v3ChooseOrderCommand reason);
@@ -221,6 +225,7 @@ public slots:
     void resetButton();
     void doCancelButton();
     void doDiscardButton();
+    void doOptionButton();
 
     void doTimeout();
 
@@ -231,12 +236,22 @@ public slots:
 
     void doGongxin(const QList<int> &card_ids, bool enable_heart, QList<int> enabled_ids);
 
-    void showPile(const QList<int> &card_ids, const QString &nam, const ClientPlayer *target);
+    void showPile(const QList<int> &card_ids, const QString &name);
+    void showGeneralPile(const QStringList &names, const QString &name);
     QString getCurrentShownPileName();
     void hidePile();
 
     void onTransferButtonActivated();
+    void onHuashenSkillActivated(const QString &skill_name);
     void onSkillDeactivated();
+
+    void clearRemainBox();
+
+    void setPromptBoxPos();
+
+    void setOptionButtonsPos();
+    void clearOptionButtons();
+
     void trust();
 
 protected:
@@ -277,6 +292,7 @@ private:
     TablePile *m_tablePile;
     QMainWindow *main_window;
     QSanButton *ok_button, *cancel_button, *discard_button;
+    QList<QSanButton *> option_buttons;
     QMenu *miscellaneous_menu;
     CardItem *pindian_from_card, *pindian_to_card;
     QGraphicsItem *control_panel;
@@ -305,6 +321,8 @@ private:
 
     CardChooseBox *m_cardchooseBox;
 
+    FieldCardTransferBox *m_fieldcardtransferBox;
+
     PindianBox *m_pindianBox;
 
     ChooseGeneralBox *m_chooseGeneralBox;
@@ -312,6 +330,8 @@ private:
     ChooseOptionsBox *m_chooseOptionsBox;
 
     ChooseTriggerOrderBox *m_chooseTriggerOrderBox;
+
+    ChooseHuashenSkillBox *m_chooseHuashenSkillBox;
 
     PlayerCardBox *m_playerCardBox;
 
@@ -388,8 +408,10 @@ private:
 
     void freeze();
     void addRestartButton(QDialog *dialog);
-    QGraphicsItem *createDashboardButtons();
     void createReplayControlBar();
+    void createDashboardButtons();
+    void showDashboardButtons(bool can_discard = false);
+    void hideDashboardButtons();
 
     void setChatBoxVisible(bool show);
 
@@ -426,6 +448,7 @@ private slots:
     void acquireSkill(const ClientPlayer *player, const QString &skill_name, const bool &head = true);
     void updateSelectedTargets();
     void onSkillActivated();
+    void onHuashenActivated();
     void startInXs();
     void hideAvatars();
     void changeHp(const QString &who, int delta, DamageStruct::Nature nature, bool losthp);
@@ -451,6 +474,8 @@ private slots:
     void onGameStart();
     void onGameOver();
     void onStandoff();
+
+    void onBattleStart();
 
     void appendChatEdit(QString txt);
     void showBubbleChatBox(const QString &who, const QString &words);

@@ -60,15 +60,13 @@ QStringList GeneralSelector::selectGenerals(ServerPlayer *player, const QStringL
     if (m_privatePairValueTable[player].isEmpty())
         calculatePairValues(player, generals);
 
-    const QHash<QString, int> my_hash = m_privatePairValueTable.value(player);
-    if (my_hash.isEmpty())
-        return QStringList();
+    QHash<QString, double> my_hash = m_privatePairValueTable[player];
 
-    int max_score = my_hash.values().first();
+    double max_score = my_hash.values().first();
     QString best_pair = my_hash.keys().first();
 
     foreach (const QString &key, my_hash.keys()) {
-        int score = my_hash.value(key);
+        double score = my_hash.value(key);
         if (score > max_score) {
             max_score = score;
             best_pair = key;
@@ -200,6 +198,8 @@ void GeneralSelector::calculatePairValues(const ServerPlayer *player, const QStr
         }
     }
     foreach (const QString &first, candidates) {
+        const General *general = Sanguosha->getGeneral(first);
+        if (general->isDoubleKingdoms()) continue;
         calculateDeputyValue(player, first, candidates, kingdoms);
     }
 }
@@ -209,22 +209,24 @@ void GeneralSelector::calculateDeputyValue(const ServerPlayer *player, const QSt
     QStringList candidates = _candidates;
     foreach (const QString &candidate, _candidates) {
         if (BanPair::isBanned(first, candidate)) {
+            m_privatePairValueTable[player][QString("%1+%2").arg(first, candidate)] = -100;
             candidates.removeOne(candidate);
         }
     }
     foreach (const QString &second, candidates) {
         if (first == second) continue;
-        const General *general1 = Sanguosha->getGeneral(first);
-        const General *general2 = Sanguosha->getGeneral(second);
-        if (!general1 || !general2 || general2->isLord()) continue;
-        const QString kingdom = general1->sharedKingdom(general2);
-        if (kingdom.isEmpty()) continue;
         QString key = QString("%1+%2").arg(first, second);
         if (m_pairTable.contains(key))
             m_privatePairValueTable[player][key] = m_pairTable.value(key);
         else {
-            const int general2_value = m_singleGeneralTable.value(second, 0);
-            int v = m_singleGeneralTable.value(first, 0) + general2_value;
+            const General *general1 = Sanguosha->getGeneral(first);
+            const General *general2 = Sanguosha->getGeneral(second);
+            Q_ASSERT(general1 && general2);
+            QString kingdom = general1->getKingdom();
+
+            if ((kingdom != "careerist" && !general2->getKingdoms().contains(kingdom)) || general2->isLord() || general2->getKingdoms().contains("careerist")) continue;
+            const double general2_value = m_singleGeneralTable.value(second, 0);
+            double v = m_singleGeneralTable.value(first, 0) + general2_value;
 
             if (!kingdom_list.isEmpty())
                 v += (kingdom_list.indexOf(kingdom) - 1);
@@ -234,22 +236,41 @@ void GeneralSelector::calculateDeputyValue(const ServerPlayer *player, const QSt
 
             if (general1->isCompanionWith(second)) v += 3;
 
-            if (general1->isFemale()) {
+            if (general1->isFemale()) 
+            {
                 if ("wu" == kingdom)
-                    v -= 2;
+                    v -= 0.5;
                 else if (kingdom != "qun")
-                    v += 1;
-            } else if ("qun" == kingdom)
-                v += 1;
+                    v += 0.5;
+            } 
+            else if ("qun" == kingdom)
+                v += 0.5;
 
-            if (general1->hasSkill("baoling") && general2_value > 6) v -= 5;
+            if (general1->hasSkill("baoling") && general2_value > 6) v -= 5;//董卓
+            if (general1->hasSkill("cunsi"))        v -= 2;//糜夫人副
+            if (general1->hasSkill("jianglve"))     v -= 2;//王平副
+            if (general1->hasSkill("qingyin"))      v -= 1;//刘巴副
+            if (general1->hasSkill("enyuan"))       v += 0.5;//法正主
+            if (general1->hasSkill("tianxiang"))    v += 0.5;//小乔主
+            if (general1->hasSkill("xiaoji"))       v += 1;//孙尚香主
+            if (general1->hasSkill("diancai"))      v += 0.5;//吕范主
+            if (general1->hasSkill("qice"))         v += 0.5;//荀攸主
+            if (general1->hasSkill("xishe"))        v += 0.5;//黄祖主
 
             if (max_hp < 8) {
                 QSet<QString> need_high_max_hp_skills;
-                need_high_max_hp_skills << "zhiheng" << "zaiqi" << "yinghun" << "kurou";
+                need_high_max_hp_skills << "zhiheng" << "zaiqi" << "kurou";
                 foreach (const Skill *skill, general1->getVisibleSkills() + general2->getVisibleSkills()) {
                     if (need_high_max_hp_skills.contains(skill->objectName())) v -= 5;
                 }
+            }
+
+            if (Config.value("EnableLordConvertion", true).toBool() && qrand() % 3 > 0)//设置君主替换同时3分之2的概率
+            {
+                if (general1->hasSkill("rende"))        v += 10;    //刘备 m_singleGeneralTable.value("lord_liubei", 0)
+                if (general1->hasSkill("guidao"))       v += 10;    //张角 m_singleGeneralTable.value("lord_zhangjiao", 0)
+                if (general1->hasSkill("zhiheng"))      v += 10;    //孙权 m_singleGeneralTable.value("lord_sunquan", 0)
+                if (general1->hasSkill("jianxiong"))    v += 10;    //曹操 m_singleGeneralTable.value("lord_caocao", 0)
             }
 
             m_privatePairValueTable[player][key] = v;

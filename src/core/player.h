@@ -79,6 +79,7 @@ class Player : public QObject
     Q_ENUMS(Phase)
     Q_ENUMS(Place)
     Q_ENUMS(Role)
+    Q_ENUMS(History)
 
 public:
     enum Phase
@@ -95,6 +96,10 @@ public:
     {
         Lord, Loyalist, Rebel, Renegade
     };
+    enum History
+    {
+        HistoryPhase, HistoryTurn, HistoryRound, HistoryGame
+    };
 
     explicit Player(QObject *parent);
 
@@ -108,6 +113,7 @@ public:
     void setMaxHp(int max_hp);
     int getLostHp() const;
     bool isWounded() const;
+    bool canRecover() const;
     General::Gender getGender() const;
     virtual void setGender(General::Gender gender);
     bool isMale() const;
@@ -125,8 +131,16 @@ public:
     QStringList disableShow(bool head) const;
     bool canShowGeneral(const QString &flags = QString()) const;
 
+    int getMaxCards() const;
+
     QString getKingdom() const;
     void setKingdom(const QString &kingdom);
+
+    QString getSeemingKingdom() const;
+
+    int getPlayerNumWithKingdom(bool include_dead = false) const;
+
+    bool isBigKingdomPlayer() const;
 
     void setRole(const QString &role);
     QString getRole() const;
@@ -188,12 +202,16 @@ public:
     bool hasSkills(const QString &skill_name, bool include_lose = false) const;
     bool hasInnateSkill(const QString &skill_name) const;
     bool hasLordSkill(const QString &skill_name, bool include_lose = false) const;
+    bool enjoyingSkill(const QString &skill_name, bool include_self = true, bool friend_only = false) const;
     virtual QString getGameMode() const = 0;
 
     void setEquip(WrappedCard *equip);
     void removeEquip(WrappedCard *equip);
     bool hasEquip(const Card *card) const;
     bool hasEquip() const;
+    bool hasSameEquipKind(const Card *card) const;
+    bool canSetEquip(int index) const;
+    bool canSetEquip(const Card *card) const;
 
     QList<const Card *> getJudgingArea() const;
     QList<int> getJudgingAreaID() const; //for marshal
@@ -211,12 +229,14 @@ public:
     WrappedCard *getDefensiveHorse() const;
     WrappedCard *getOffensiveHorse() const;
     WrappedCard *getTreasure() const;
+    WrappedCard *getSpecialHorse() const;
 
     QList<const Card *> getEquips() const;
     const EquipCard *getEquip(int index) const;
 
     bool hasWeapon(const QString &weapon_name) const;
     bool hasArmorEffect(const QString &armor_name) const;
+    bool ingoreArmor(const Player *to) const;
     bool hasTreasure(const QString &treasure_name) const;
 
     bool isKongcheng() const;
@@ -227,12 +247,26 @@ public:
     bool canDiscard(const Player *to, int card_id) const;
     bool canGetCard(const Player *to, const QString &flags) const;
     bool canGetCard(const Player *to, int card_id) const;
+    bool canPindianTo(const Player *to) const;
     bool canTransform() const;
 
     void addMark(const QString &mark, int add_num = 1);
     void removeMark(const QString &mark, int remove_num = 1);
     virtual void setMark(const QString &mark, int value);
     int getMark(const QString &mark) const;
+    QStringList getMarkNames() const;
+
+    void addIntMark(const QString &mark, int value);
+    bool removeIntMark(const QString &mark, int value);
+    virtual void setIntMark(const QString &mark, QList<int> value);
+    QList<int> getIntMark(const QString &mark) const;
+    QStringList getIntMarkNames() const;
+
+    void addStringMark(const QString &mark, QString value);
+    bool removeStringMark(const QString &mark, QString value);
+    virtual void setStringMark(const QString &mark, QStringList value);
+    QStringList getStringMark(const QString &mark) const;
+    QStringList getStringMarkNames() const;
 
     void setChained(bool chained);
     bool isChained() const;
@@ -252,6 +286,8 @@ public:
     QList<int> getPile(const QString &pile_name) const;
     QStringList getPileNames() const;
     QString getPileName(int card_id) const;
+
+    QStringList getGeneralPile(const QString &pile_name) const;
 
     //Xusine:
     QList<int> getHandPile() const;
@@ -321,6 +357,8 @@ public:
     bool inHeadSkills(const Skill *skill) const;
     bool inDeputySkills(const QString &skill_name) const;
     bool inDeputySkills(const Skill *skill) const;
+    bool cheakSkillLocation(const QString &skill_name, bool is_head) const;
+    bool cheakSkillLocation(const QString &skill_name, const QVariant &data) const;
     const General *getActualGeneral1() const;
     const General *getActualGeneral2() const;
     QString getActualGeneral1Name() const;
@@ -352,6 +390,13 @@ public:
 
     bool ownSkill(const QString &skill_name) const;
     bool ownSkill(const Skill *skill) const;
+
+    bool ownHeadSkill(const QString &skill_name) const;
+    bool ownHeadSkill(const Skill *skill) const;
+
+    bool ownDeputySkill(const QString &skill_name) const;
+    bool ownDeputySkill(const Skill *skill) const;
+
     bool isFriendWith(const Player *player) const;
     bool willBeFriendWith(const Player *player) const;
 
@@ -377,7 +422,10 @@ public:
 
 protected:
     QMap<QString, int> marks;
+    QMap<QString, QList<int> > int_marks;
+    QMap<QString, QStringList> string_marks;
     QMap<QString, QList<int> > piles;
+    QMap<QString, QStringList> general_piles;
     QMap<QString, QStringList> pile_open;
     QSet<QString> head_acquired_skills, deputy_acquired_skills;
     QMap<QString, bool> head_skills;
@@ -405,7 +453,7 @@ private:
     bool general1_showed, general2_showed;
 
     Phase phase;
-    WrappedCard *weapon, *armor, *defensive_horse, *offensive_horse, *treasure;
+    WrappedCard *weapon, *armor, *defensive_horse, *offensive_horse, *treasure, *special_horse;
     bool face_up;
     bool chained;
     bool removed;

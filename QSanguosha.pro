@@ -131,11 +131,16 @@ SOURCES += \
     src/util/nativesocket.cpp \
     src/util/recorder.cpp \
     src/ui/guhuobox.cpp \
-	src/ui/cardchoosebox.cpp \   
+	src/ui/cardchoosebox.cpp \
     src/package/transformation.cpp \
     src/ui/lightboxanimation.cpp \
     src/ui/pindianbox.cpp \
-    src/package/command.cpp
+    src/package/power.cpp \
+    src/package/lord-ex.cpp \
+    src/package/newsgs.cpp \
+    src/package/mol.cpp \
+    src/ui/choosehuashenskillbox.cpp \
+    src/ui/fieldcardtransferbox.cpp
 
 HEADERS += \
     src/client/aux-skills.h \
@@ -251,7 +256,12 @@ HEADERS += \
     src/package/transformation.h \
     src/ui/lightboxanimation.h \
     src/ui/pindianbox.h \
-    src/package/command.h
+    src/package/power.h \
+    src/package/lord-ex.h \
+    src/package/newsgs.h \
+    src/package/mol.h \
+    src/ui/choosehuashenskillbox.h \
+    src/ui/fieldcardtransferbox.h
 
 FORMS += \
     src/dialog/cardoverview.ui \

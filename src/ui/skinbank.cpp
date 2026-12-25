@@ -98,6 +98,9 @@ const char *QSanRoomSkin::S_SKIN_KEY_HEAD_ICON = "headIcon";
 const char *QSanRoomSkin::S_SKIN_KEY_DEPUTY_ICON = "deputyIcon";
 const char *QSanRoomSkin::S_SKIN_KEY_DISABLE_SHOW_LOCK = "%1DisableShowLock";
 const char *QSanRoomSkin::S_SKIN_KEY_SKILL_NAME_BG = "skillNameBg";
+const char *QSanRoomSkin::S_SKIN_KEY_GENERAL_CARD_BG = "generalCardBg";
+const char *QSanRoomSkin::S_SKIN_KEY_GENERAL_CARD_KINGDOM = "generalCardKingdom-%1";
+const char *QSanRoomSkin::S_SKIN_KEY_GENERAL_CARD_MAGATAMAS = "generalCardMagatamas-%1-%2";
 
 //CardContainer
 const char *QSanRoomSkin::S_SKIN_KEY_CARD_CONTAINER_TOP = "cardContainerTop";
@@ -123,6 +126,12 @@ const char *QSanRoomSkin::S_SKIN_KEY_CARD_TRANSFERABLE_ICON = "cardTransferableI
 const char *QSanRoomSkin::S_SKIN_KEY_GENERAL_CARD_ITEM_COMPANION_FONT = "generalCardItemCompanionFont-%1";
 const char *QSanRoomSkin::S_SKIN_KEY_GENERAL_CARD_ITEM_COMPANION_ICON = "generalCardItemCompanionIcon-%1";
 
+//TablePile
+const char *QSanRoomSkin::S_SKIN_KEY_TABLE_BG_BATTLE = "tableBgBattle";
+
+const char *QSanRoomSkin::S_SKIN_KEY_CARD_ITEM_SMALL_CARDS = "cardItemSmallCards-%1";
+const char *QSanRoomSkin::S_SKIN_KEY_CARD_ITEM_CHECK = "cardItemCheck";
+
 QSanSkinFactory *QSanSkinFactory::_sm_singleton = NULL;
 QHash<QString, int *> IQSanComponentSkin::QSanSimpleTextFont::_m_fontBank;
 
@@ -135,9 +144,6 @@ bool IQSanComponentSkin::QSanSimpleTextFont::tryParse(const QVariant &args)
 {
     JsonArray arg = args.value<JsonArray>();
     if (arg.size() < 4) return false;
-    const bool scalarSize = JsonUtils::isNumber(arg[1]);
-    const JsonArray dimensions = arg[1].value<JsonArray>();
-    if (!scalarSize && dimensions.size() < 3) return false;
     m_vertical = false;
     QString fontPath = arg[0].toString();
     if (fontPath.startsWith("@")) {
@@ -150,15 +156,16 @@ bool IQSanComponentSkin::QSanSimpleTextFont::tryParse(const QVariant &args)
         m_fontFace = QSanUiUtils::QSanFreeTypeFont::loadFont(fontPath);
         _m_fontBank[fontPath] = m_fontFace;
     }
-    if (scalarSize) {
+    if (JsonUtils::isNumber(arg[1])) {
         int size = arg[1].toInt();
         m_fontSize.setWidth(size);
         m_fontSize.setHeight(size);
         m_spacing = 0;
     } else {
-        m_fontSize.setWidth(dimensions[0].toInt());
-        m_fontSize.setHeight(dimensions[1].toInt());
-        m_spacing = dimensions[2].toInt();
+        JsonArray arg1 = arg[1].value<JsonArray>();
+        m_fontSize.setWidth(arg1[0].toInt());
+        m_fontSize.setHeight(arg1[1].toInt());
+        m_spacing = arg1[2].toInt();
     }
     m_weight = arg[2].toInt();
     JsonUtils::tryParse(arg[3], m_color);
@@ -169,14 +176,13 @@ bool IQSanComponentSkin::QSanShadowTextFont::tryParse(const QVariant &arg)
 {
     JsonArray args = arg.value<JsonArray>();
     if (args.size() < 4) return false;
-    const JsonArray color = args.size() >= 8 ? args[7].value<JsonArray>() : JsonArray();
-    if (args.size() >= 8 && color.size() < 4) return false;
     if (!QSanSimpleTextFont::tryParse(arg)) return false;
     if (args.size() >= 8) {
         m_shadowRadius = args[4].toInt();
         m_shadowDecadeFactor = args[5].toDouble();
         JsonUtils::tryParse(args[6], m_shadowOffset);
 
+        JsonArray color = args[7].value<JsonArray>();
         m_shadowColor = QColor(color[0].toInt(), color[1].toInt(), color[2].toInt(), color[3].toInt());
     } else {
         m_shadowRadius = -1;
@@ -390,14 +396,71 @@ QPixmap QSanRoomSkin::getCardMainPixmap(const QString &cardName) const
 
 QPixmap QSanRoomSkin::getGeneralCardPixmap(const QString generalName, const int skinId) const
 {
-    const QString id = QString::number(skinId);
-    const QString key = S_SKIN_KEY_GENERAL_CARD;
+    QString id = QString::number(skinId);
+    QString key = S_SKIN_KEY_GENERAL_CARD;
+    bool addDefaultArg = true;
     if (isImageKeyDefined(key.arg(id).arg(generalName))
         || isImageKeyDefined(key.arg(id).arg(S_SKIN_KEY_DEFAULT))) {
-        return getPixmap(key.arg(id), generalName);
-    } else {
-        return getPixmap(key, generalName, id, true);
+        key = key.arg(id);
+        id.clear();
+        addDefaultArg = false;
     }
+
+    QPixmap pixmap(_m_commonLayout.m_generalCardSize);
+    pixmap.fill(Qt::transparent);
+
+    QPainter painter(&pixmap);
+
+    painter.drawPixmap(0, 0, getPixmap(key, generalName, id, addDefaultArg));
+    painter.drawPixmap(0, 0, getPixmap(S_SKIN_KEY_GENERAL_CARD_BG));
+
+    const General *general = Sanguosha->getGeneral(generalName);
+    if (general) {
+        QString kingdom = general->getKingdom();        
+        if (kingdom != "god") {
+            if (general->isLord())
+                kingdom = "lord";
+            QRect kingdom_rect = _m_commonLayout.m_generalCardKingdomArea;
+            if (general->isDoubleKingdoms()) {
+                QString kingdom2 = general->getSubordinateKingdom();
+                kingdom_rect.setSize(QSize(kingdom_rect.width()*2/3, kingdom_rect.height()*2/3));
+                painter.drawPixmap(kingdom_rect.translated(kingdom_rect.width()/2, kingdom_rect.height()/2), getPixmap(S_SKIN_KEY_GENERAL_CARD_KINGDOM, kingdom2));
+            }
+
+            painter.drawPixmap(kingdom_rect, getPixmap(S_SKIN_KEY_GENERAL_CARD_KINGDOM, kingdom));
+        }
+
+        int x = general->getDoubleMaxHp();
+        QRect magatamas_rect = _m_commonLayout.m_generalCardMagatamasArea;
+        int width = _m_commonLayout.m_generalCardDoubleMagatamasWidth;
+        for (int i = 0; i < x; i++) {
+            QString key1 = kingdom, key2 = "l";
+            if (i % 2 == 0) {
+                if (i > 0)
+                    magatamas_rect.translate(magatamas_rect.width(), 0);
+            } else {
+                magatamas_rect.translate(width - magatamas_rect.width(), 0);
+                if (general->isDoubleKingdoms()) {
+                    key1 = general->getSubordinateKingdom();
+                }
+                key2 = "r";
+            }
+            if (key1 == "god")
+                key1 = "lord";
+            painter.drawPixmap(magatamas_rect,
+                    getPixmap(S_SKIN_KEY_GENERAL_CARD_MAGATAMAS, key1, key2, true));
+        }
+
+        QString name = Sanguosha->translate("&" + generalName);
+        if (name.startsWith("&"))
+            name = Sanguosha->translate(generalName);
+
+        _m_commonLayout.m_generalCardNameFont.paintText(&painter, _m_commonLayout.m_generalCardNameArea,
+                Qt::AlignLeft | Qt::AlignJustify, name);
+
+    }
+
+    return pixmap;
 }
 
 QPixmap QSanRoomSkin::getCardSuitPixmap(Card::Suit suit) const
@@ -478,20 +541,22 @@ QString QSanRoomSkin::getPlayerAudioEffectPath(const QString &eventName, const Q
                 bool head = postion == "left";
                 general = head ? player->getActualGeneral1Name() : player->getActualGeneral2Name();
                 skinId = head ? player->getHeadSkinId() : player->getDeputySkinId();
-            } else if ((player->inHeadSkills(eventName)
-                || (player->getActualGeneral1() && player->getActualGeneral1()->hasSkill(eventName)))
-                && player->canShowGeneral("h")) {
+            } else if ((player->inHeadSkills(eventName) || player->getActualGeneral1()->hasSkill(eventName)
+                        || player->getActualGeneral1()->getRelatedSkillNames().contains(eventName)) && player->canShowGeneral("h")) {
                 general = player->getActualGeneral1Name();
                 skinId = player->getHeadSkinId();
-            } else if ((player->inDeputySkills(eventName)
-                || (player->getActualGeneral2() && player->getActualGeneral2()->hasSkill(eventName)))
-                && player->canShowGeneral("d")) {
+            } else if (player->getActualGeneral2() && (player->inDeputySkills(eventName) || player->getActualGeneral2()->hasSkill(eventName)
+                        || player->getActualGeneral2()->getRelatedSkillNames().contains(eventName)) && player->canShowGeneral("d")) {
                 general = player->getActualGeneral2Name();
                 skinId = player->getDeputySkinId();
             }
         }
 
-        if (skill) fileNames = skill->getSources(general, skinId);
+        if (skill) {
+            fileNames = skill->getSources(general, skinId);
+            if (fileNames.isEmpty())
+                fileNames = skill->getSources(general, 0);
+        }
         if (!fileNames.isEmpty()) {
             QStringList sources_copy;
             QRegExp rx(".+/" + eventName + "_" + general + "(\\d?).ogg");
@@ -989,6 +1054,13 @@ bool QSanRoomSkin::_loadLayoutConfig(const QVariant &layout)
     tryParse(config["tinyAvatarSize"], _m_commonLayout.m_tinyAvatarSize);
     _m_commonLayout.m_cardFootnoteFont.tryParse(config["cardFootnoteFont"]);
 
+    tryParse(config["generalCardSize"], _m_commonLayout.m_generalCardSize);
+    tryParse(config["generalCardKingdomArea"], _m_commonLayout.m_generalCardKingdomArea);
+    tryParse(config["generalCardNameArea"], _m_commonLayout.m_generalCardNameArea);
+    _m_commonLayout.m_generalCardNameFont.tryParse(config["generalCardNameFont"]);
+    tryParse(config["generalCardMagatamasArea"], _m_commonLayout.m_generalCardMagatamasArea);
+    tryParse(config["generalCardDoubleMagatamasWidth"], _m_commonLayout.m_generalCardDoubleMagatamasWidth);;
+
     tryParse(config["promptInfoSize"], _m_commonLayout.m_promptInfoSize);
     _m_commonLayout.m_promptInfoFont.tryParse(config["promptInfoFont"]);
 
@@ -1002,6 +1074,7 @@ bool QSanRoomSkin::_loadLayoutConfig(const QVariant &layout)
     tryParse(config["roleNormalBgSize"], _m_commonLayout.m_roleNormalBgSize);
     QStringList kingdoms = Sanguosha->getKingdoms();
     kingdoms.removeAll("god");
+    kingdoms.removeAll("careerist");
     foreach (const QString &kingdom, kingdoms) {
         tryParse(config[QString(S_SKIN_KEY_ROLE_BOX_RECT).arg(kingdom)], _m_commonLayout.m_rolesRect[kingdom]);
         tryParse(config[QString(S_SKIN_KEY_ROLE_BOX_COLOR).arg(kingdom)], _m_commonLayout.m_rolesColor[kingdom]);

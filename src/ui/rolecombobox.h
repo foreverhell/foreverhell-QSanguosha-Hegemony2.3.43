@@ -21,16 +21,21 @@
 #ifndef _ROLE_COMBO_BOX_H
 #define _ROLE_COMBO_BOX_H
 
+#include "clientplayer.h"
+#include "pixmapanimation.h"
+
 #include <QGraphicsObject>
 #include <QPainter>
 #include <QGraphicsSceneEvent>
+#include <QMutex>
+#include <QPropertyAnimation>
 
 class RoleComboBox : public QGraphicsObject
 {
     Q_OBJECT
 
 public:
-    RoleComboBox(QGraphicsItem *photo, bool circle = false);
+    RoleComboBox(QGraphicsItem *photo, ClientPlayer *player, bool circle = false);
     static const int COMPACT_BORDER_WIDTH = 1;
     static const int COMPACT_ITEM_LENGTH = 10;
 
@@ -43,15 +48,20 @@ public:
 
 private:
 
+    ClientPlayer *m_player;
     bool circle;
     bool expanding;
     QMap<QString, bool> kingdoms_excluded;
     QString fixed_role;
+    PixmapAnimation *_m_bigkingdomeffect;
+    bool _m_iskingdomAnimOn;
+    QMutex _mutexKingdomAnim;
 
 protected:
     virtual void mousePressEvent(QGraphicsSceneMouseEvent *event);
 
 public slots:
+    void setPlayer(ClientPlayer *m_player);
     void fix(const QString &role);
     void mouseClickedOutside();
 };

@@ -52,7 +52,7 @@ public:
         ByType, BySuit, ByNumber
     };
 
-    Dashboard(QGraphicsItem *buttonWidget);
+    Dashboard();
 
     virtual QRectF boundingRect() const;
     void refresh();
@@ -98,8 +98,9 @@ public:
     void selectEquip(int position);
     void selectOnlyCard(bool need_only = false);
     void useSelected();
+    const Card *getSelectedCard() const;
     const Card *getSelected() const;
-    void unselectAll(const CardItem *except = NULL);
+    void unselectAll(const CardItem *except = NULL, bool enableTargets = true);
     void hideAvatar();
 
     void disableAllCards();
@@ -121,9 +122,17 @@ public:
     const ViewAsSkill *currentSkill() const;
     const Card *getPendingCard() const;
 
-    void expandPileCards(const QString &pile_name);
-    void retractPileCards(const QString &pile_name);
+    void expandPileCards(const QList<int> &card_ids);
+    void retractPileCards();
     void updateHandPile(const QString &pile_name, bool add, QList<int> card_ids);
+    void updateMarkCard();
+
+    void expandGuhuoCards(const QStringList &card_names);
+    void retractGuhuoCards();
+
+    void expandGeneralCards(const QString &pile_name);
+    void retractGeneralCards();
+
     void retractAllSkillPileCards();
 
     void selectCard(CardItem *item, bool isSelected);
@@ -169,6 +178,7 @@ public:
 
     void addTransferButton(TransferButton *button);
     QList<TransferButton *> getTransferButtons() const;
+    void updateHandCardTransferable(int cardId);
 
     void playBattleArrayAnimations();
 
@@ -185,6 +195,8 @@ public slots:
 
     virtual void updateAvatar();
     virtual void updateSmallAvatar();
+    void updateKingdom(const QString &kingdom);
+
     void updateLeftHiddenMark();
     void updateRightHiddenMark();
 
@@ -249,10 +261,8 @@ protected:
     bool _addCardItems(QList<CardItem *> &card_items, const CardsMoveStruct &moveInfo);
     virtual void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget);
     virtual void mouseReleaseEvent(QGraphicsSceneMouseEvent *mouseEvent);
-    void _addHandCard(CardItem *card_item, bool prepend = false, const QString &footnote = QString());
-    void updateHandCardTransferable(int cardId);
-    void updateRewardCards();
-    QList<QGraphicsProxyWidget *> rewardCards;
+    void _addHandCard(CardItem *card_item, bool isRealHandcard = true, const QString &footnote = QString());
+    void _updateHandCards();
     void _adjustCards();
     void _adjustCards(const QList<CardItem *> &list, int y);
 
@@ -273,7 +283,8 @@ protected:
     QGraphicsItem *buttonWidget;
 
     CardItem *selected;
-    QList<CardItem *> m_handCards;
+    QList<CardItem *> m_handCards, m_leftCards, m_middleCards, m_rightCards;
+    QList<CardItem *> m_markCards;
 
     QGraphicsRectItem *trusting_item;
     QGraphicsSimpleTextItem *trusting_text;
@@ -299,15 +310,17 @@ protected:
     const Card *pendingCard;
     const ViewAsSkill *viewAsSkill;
     const FilterSkill *filter;
-    QStringList _m_pile_expanded;
+    QList<int> _m_hand_pile;
+    QList<int> _m_pile_expanded;
+    QList<CardItem *> _m_guhuo_expanded, _m_general_expanded;
 
     // for transfer
     QList<TransferButton *> _transferButtons;
 
     // for equip skill/selections
-    PixmapAnimation *_m_equipBorders[5];
-    QSanSkillButton *_m_equipSkillBtns[5];
-    bool _m_isEquipsAnimOn[5];
+    PixmapAnimation *_m_equipBorders[S_EQUIP_AREA_LENGTH];
+    QSanSkillButton *_m_equipSkillBtns[S_EQUIP_AREA_LENGTH];
+    bool _m_isEquipsAnimOn[S_EQUIP_AREA_LENGTH];
     //QList<QSanSkillButton *> _m_button_recycle;
 
     void _createEquipBorderAnimations();
@@ -362,6 +375,9 @@ private slots:
     void updateTrustButton();
     void bringSenderToTop();
     void resetSenderZValue();
+
+    void onGuhuoCardClicked();
+    void onGeneralCardClicked();
 
     void showHeroSkinList();
     void heroSkinButtonMouseOutsideClicked();

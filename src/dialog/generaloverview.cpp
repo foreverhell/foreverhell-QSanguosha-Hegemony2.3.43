@@ -19,6 +19,8 @@
     *********************************************************************/
 
 #include "generaloverview.h"
+#include <QAction>
+#include <QButtonGroup>
 #include "engine.h"
 #ifdef Q_OS_IOS
 #include "ui_generaloverview_ios.h"
@@ -34,8 +36,6 @@
 #include <QHBoxLayout>
 #include <QGroupBox>
 #include <QAbstractButton>
-#include <QAction>
-#include <QButtonGroup>
 #include <QCheckBox>
 #include <QSpinBox>
 #include <QCommandLinkButton>
@@ -668,8 +668,8 @@ void GeneralOverview::on_tableView_clicked(const QModelIndex &index)
 
     addDeathLine(general);
 
-    if (generalName.contains("caocao"))
-        addWinLineOfCaoCao();
+    //if (generalName.contains("caocao"))
+    //    addWinLineOfCaoCao();
 
     QString designer_text = Sanguosha->translate("designer:" + generalName);
     if (!designer_text.startsWith("designer:"))
@@ -744,8 +744,8 @@ void GeneralOverview::showNextSkin()
 
     addDeathLine(general);
 
-    if (generalName.contains("caocao"))
-        addWinLineOfCaoCao();
+    //if (generalName.contains("caocao"))
+    //    addWinLineOfCaoCao();
 
     button_layout->addStretch();
 #endif

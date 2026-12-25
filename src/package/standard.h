@@ -65,7 +65,8 @@ public:
         ArmorLocation,
         DefensiveHorseLocation,
         OffensiveHorseLocation,
-        TreasureLocation
+        TreasureLocation,
+        SpecialHorseLocation
     };
 
     EquipCard(Suit suit, int number) : Card(suit, number, true)
@@ -76,7 +77,8 @@ public:
     virtual QString getType() const;
     virtual CardType getTypeId() const;
 
-    bool isBlockedBySixDragons(const Player *player) const;
+    virtual bool targetRated(const Player *to_select, const Player *Self) const;
+
     virtual bool isAvailable(const Player *player) const;
     virtual void onUse(Room *room, const CardUseStruct &card_use) const;
     virtual void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const;
@@ -125,7 +127,7 @@ public:
     }
     virtual QString getSubtype() const;
 
-    virtual bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
+    virtual bool targetRated(const Player *to_select, const Player *Self) const;
 };
 
 class DelayedTrick : public TrickCard
@@ -136,7 +138,6 @@ public:
     DelayedTrick(Suit suit, int number, bool movable = false);
     virtual void onNullified(ServerPlayer *target) const;
 
-    virtual void onUse(Room *room, const CardUseStruct &card_use) const;
     virtual void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const;
     virtual QString getSubtype() const;
     virtual void onEffect(const CardEffectStruct &effect) const;
@@ -202,6 +203,7 @@ public:
     /*virtual void onInstall(ServerPlayer *player) const;
     virtual void onUninstall(ServerPlayer *player) const;*/
 
+    virtual bool isAvailable(const Player *player) const;
     virtual QString getCommonEffectName() const;
 
 private:
@@ -223,6 +225,15 @@ class DefensiveHorse : public Horse
 
 public:
     Q_INVOKABLE DefensiveHorse(Card::Suit suit, int number, int correct = +1);
+    virtual QString getSubtype() const;
+};
+
+class SixDragons : public Horse
+{
+    Q_OBJECT
+
+public:
+    Q_INVOKABLE SixDragons(Card::Suit suit, int number, int correct = 0);
     virtual QString getSubtype() const;
 };
 

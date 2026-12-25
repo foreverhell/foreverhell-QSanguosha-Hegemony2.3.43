@@ -131,6 +131,9 @@ private:
     QSpinBox *nullification_spinbox;
     QCheckBox *minimize_dialog_checkbox;
     QCheckBox *reward_the_first_showing_player_checkbox;
+    QCheckBox *view_next_player_deputy_general_checkbox;
+    QComboBox *battle_royal_peach;
+    QCheckBox *lord_allows_majority;
     QCheckBox *forbid_adding_robot_checkbox;
     QSpinBox *ai_delay_spinbox;
     QCheckBox *ai_delay_altered_checkbox;
@@ -149,10 +152,8 @@ private:
     QCheckBox *convert_ds_to_dp;
     QCheckBox *convert_jf_to_ps;
     QCheckBox *convert_ss_to_lp;
+    QCheckBox *convert_zhfd_to_sd;
     QCheckBox *convert_lord;
-    QCheckBox *convert_six_dragons;
-    QCheckBox *lord_allows_majority;
-    QComboBox *battle_royal_peach;
 
     //QCheckBox *add_peace_spell;
     //QCheckBox *convert_zhangjiao_to_lord;

@@ -64,6 +64,8 @@ Client::Client(QObject *parent, const QString &filename)
     callbacks[S_COMMAND_GAME_START] = &Client::startGame;
     callbacks[S_COMMAND_GAME_OVER] = &Client::gameOver;
 
+    callbacks[S_COMMAND_BATTLE_START] = &Client::startBattle;
+
     callbacks[S_COMMAND_CHANGE_HP] = &Client::hpChange;
     callbacks[S_COMMAND_CHANGE_MAXHP] = &Client::maxhpChange;
     callbacks[S_COMMAND_KILL_PLAYER] = &Client::killPlayer;
@@ -71,6 +73,8 @@ Client::Client(QObject *parent, const QString &filename)
     callbacks[S_COMMAND_SHOW_CARD] = &Client::showCard;
     callbacks[S_COMMAND_UPDATE_CARD] = &Client::updateCard;
     callbacks[S_COMMAND_SET_MARK] = &Client::setMark;
+    callbacks[S_COMMAND_SET_INT_MARK] = &Client::setIntMark;
+    callbacks[S_COMMAND_SET_STRING_MARK] = &Client::setStringMark;
     callbacks[S_COMMAND_LOG_SKILL] = &Client::log;
     callbacks[S_COMMAND_ATTACH_SKILL] = &Client::attachSkill;
     callbacks[S_COMMAND_MOVE_FOCUS] = &Client::moveFocus;
@@ -103,6 +107,7 @@ Client::Client(QObject *parent, const QString &filename)
     callbacks[S_COMMAND_MIRROR_MOVECARDS_STEP] = &Client::mirrorMoveCardsStep;
     callbacks[S_COMMAND_SET_ACTULGENERAL] = &Client::setActualGeneral;
     callbacks[S_COMMAND_PINDIAN] = &Client::askForPindian;
+    callbacks[S_COMMAND_UPDATE_GENERAL_PILE] = &Client::updateGeneralPile;
 
     // interactive methods
     interactions[S_COMMAND_CHOOSE_GENERAL] = &Client::askForGeneral;
@@ -112,6 +117,7 @@ Client::Client(QObject *parent, const QString &filename)
     interactions[S_COMMAND_ASK_PEACH] = &Client::askForSinglePeach;
     interactions[S_COMMAND_SKILL_GUANXING] = &Client::askForGuanxing;
     interactions[S_COMMAND_SKILL_MOVECARDS] = &Client::askForMoveCards;
+    interactions[S_COMMAND_SKILL_TRANSFERFIELDCARDS] = &Client::askForTransferFieldCard;
     interactions[S_COMMAND_SKILL_GONGXIN] = &Client::askForGongxin;
     interactions[S_COMMAND_SKILL_YIJI] = &Client::askForYiji;
     interactions[S_COMMAND_PLAY_CARD] = &Client::activate;
@@ -126,7 +132,6 @@ Client::Client(QObject *parent, const QString &filename)
     interactions[S_COMMAND_AMAZING_GRACE] = &Client::askForAG;
     interactions[S_COMMAND_PINDIAN] = &Client::askForPindian;
     interactions[S_COMMAND_CHOOSE_CARD] = &Client::askForCardChosen;
-    interactions[S_COMMAND_GLOBAL_CHOOSECARD] = &Client::globalCardChosen;
     interactions[S_COMMAND_CHOOSE_ORDER] = &Client::askForOrder;
     interactions[S_COMMAND_SURRENDER] = &Client::askForSurrender;
     interactions[S_COMMAND_LUCK_CARD] = &Client::askForLuckCard;
@@ -135,6 +140,8 @@ Client::Client(QObject *parent, const QString &filename)
     callbacks[S_COMMAND_FILL_AMAZING_GRACE] = &Client::fillAG;
     callbacks[S_COMMAND_TAKE_AMAZING_GRACE] = &Client::takeAG;
     callbacks[S_COMMAND_CLEAR_AMAZING_GRACE] = &Client::clearAG;
+
+    callbacks[S_COMMAND_CLEAR_GENERAL_BOX] = &Client::clearGB;
 
     // 3v3 mode & 1v1 mode
     interactions[S_COMMAND_ARRANGE_GENERAL] = &Client::startArrange;
@@ -504,10 +511,14 @@ void Client::updateProperty(const QVariant &arg)
     player->setProperty(args[1].toString().toLatin1().constData(), args[2].toString());
 
     //for shuangxiong { RoomScene::detachSkill(const QString &) }
-    if (args[1] == "phase" && player->getPhase() == Player::Finish
-        && player->hasFlag("shuangxiong_postpone") && player == Self && !Self->ownSkill("shuangxiong"))
-        emit skill_detached("shuangxiong");
-
+    if (args[1] == "phase") {
+        emit skill_detached("showhead");
+        emit skill_detached("showdeputy", false);
+        if (player->getPhase() == Player::Finish) {
+            if (player->hasFlag("shuangxiong_postpone") && player == Self && !Self->ownSkill("shuangxiong"))
+                emit skill_detached("shuangxiong");
+        }
+    }
 }
 
 void Client::removePlayer(const QVariant &player_name)
@@ -568,12 +579,23 @@ void Client::getCards(const QVariant &arg)
             ClientPlayer *to = qobject_cast<ClientPlayer *>(move.to);
             if (to != NULL)
                 to->changePile(move.to_pile_name, true, move.card_ids);
-            const QString &pile_name = move.to_pile_name;
-            if ((pile_name.startsWith("&") || pile_name == "wooden_ox") && move.to && Self == move.to)
-                emit handpile_changed(pile_name, true, move.card_ids);
 
-            if (move.is_open_pile && move.from_place != Player::PlaceTable && move.from_place != Player::PlaceJudge)
-                emit pile_shown(move.to_player_name, move.card_ids, pile_name);
+            const QString &pile_name = move.to_pile_name;
+
+            if (move.to && move.to->getHandPileList(false).contains(pile_name)) {
+                if (Self == move.to)
+                    emit handpile_changed(pile_name, true, move.card_ids);
+            } else if (move.from_place != Player::PlaceTable && move.from_place != Player::PlaceJudge) {
+                QList<int> card_ids;
+                foreach(int card_id, move.card_ids) {
+                    if (card_id != Card::S_UNKNOWN_CARD_ID)
+                    card_ids << card_id;
+                }
+                if (!card_ids.isEmpty())
+                    emit pile_shown(move.to_player_name, card_ids, pile_name);
+
+            }
+
             if (move.from_place == Player::PlaceSpecial)
                 continue;
         } else {
@@ -712,7 +734,7 @@ void Client::onPlayerResponseCard(const Card *card, const QList<const Player *> 
             notifyServer(S_COMMAND_PINDIAN, JsonArray() << S_GUANXING_MOVE << QVariant::fromValue(Self->objectName()) << card->getEffectiveId());
         }
 
-        if (card->isVirtualCard() && !card->parent())
+        if (card->isVirtualCard() && !card->parent() && !card->isKindOf("CompanionCard") && !card->isKindOf("HalfMaxHpCard") && !card->isKindOf("FirstShowCard") && !card->isKindOf("CareermanCard"))
             delete card;
     }
 
@@ -805,6 +827,11 @@ void Client::startGame(const QVariant &)
     alive_count = players.count();
 
     emit game_started();
+}
+
+void Client::startBattle(const QVariant &)
+{
+    emit battle_started();
 }
 
 void Client::hpChange(const QVariant &change_str)
@@ -976,12 +1003,31 @@ Replayer *Client::getReplayer() const
     return replayer;
 }
 
-QString Client::getPlayerName(const QString &str)
+QString Client::getPlayerName(const QString &str, bool full_name)
 {
     QRegExp rx("sgs\\d+");
     if (rx.exactMatch(str)) {
         ClientPlayer *player = getPlayer(str);
-        return Sanguosha->translate(QString("SEAT(%1)").arg(QString::number(player->property("UI_Seat").toInt())));
+        if (full_name) {
+            QString general_name = player->getGeneralName();
+            general_name = Sanguosha->translate(general_name);
+            if (player->getGeneral2())
+                general_name.append("/" + Sanguosha->translate(player->getGeneral2Name()));
+            if (general_name.contains(Sanguosha->translate("sujiang"))) {
+                QStringList names = general_name.split("/");
+                if (names.length() == 2) {
+                    if (names[0].contains(Sanguosha->translate("sujiang")))
+                        names.removeAt(0);
+                    else
+                        names.removeAt(1);
+                    general_name = names.first();
+                }
+            }
+            if (player->getGeneralName() == "anjiang" && player->getGeneral2() != NULL && player->getGeneral2Name() == "anjiang")
+                general_name = Sanguosha->translate(QString("SEAT(%1)").arg(QString::number(player->property("UI_Seat").toInt())));
+            return general_name;
+        } else
+            return Sanguosha->translate(QString("SEAT(%1)").arg(QString::number(player->property("UI_Seat").toInt())));
     } else
         return Sanguosha->translate(str);
 }
@@ -1013,6 +1059,11 @@ QString Client::setPromptList(const QStringList &texts)
 
     if (texts.length() >= 3)
         prompt.replace("%dest", getPlayerName(texts.at(2)));
+
+    if (texts.length() >= 6) {
+        QString arg3 = Sanguosha->translate(texts.at(5));
+        prompt.replace("%arg3", arg3);
+    }
 
     if (texts.length() >= 5) {
         QString arg2 = Sanguosha->translate(texts.at(4));
@@ -1221,23 +1272,9 @@ void Client::askForNullification(const QVariant &arg)
     setStatus(RespondingUse);
 }
 
-void Client::onPlayerChooseCard(int index, int card_id)
+void Client::onPlayerChooseCard(const QList<int> &card_ids)
 {
-    QVariant reply;
-    if (card_id != -2)
-        reply = card_id;
-    JsonArray args;
-    args << reply << index;
-
-    replyToServer(S_COMMAND_CHOOSE_CARD, args);
-    setStatus(NotActive);
-}
-
-void Client::onPlayerChooseCards(const QList<int> &ids)
-{
-    QVariant reply = JsonUtils::toJsonArray(ids);
-
-    replyToServer(S_COMMAND_GLOBAL_CHOOSECARD, reply);
+    replyToServer(S_COMMAND_CHOOSE_CARD, JsonUtils::toJsonArray(card_ids));
     setStatus(NotActive);
 }
 
@@ -1649,12 +1686,14 @@ void Client::warn(const QVariant &reason_var)
 void Client::askForGeneral(const QVariant &arg)
 {
     JsonArray args = arg.value<JsonArray>();
-    if (args.size() < 3) return;
     QStringList generals;
     if (!JsonUtils::tryParse(args[0], generals)) return;
     bool single_result = args[1].toBool();
     bool can_convert = args[2].toBool();
-    emit generals_got(generals, single_result, can_convert);
+    bool same_kingdom = true;
+    if (args.length() > 3)
+        same_kingdom = args[3].toBool();
+    emit generals_got(generals, single_result, can_convert, same_kingdom);
     setStatus(AskForGeneralChosen);
 }
 
@@ -1697,25 +1736,23 @@ void Client::askForChoice(const QVariant &ask_str)
 void Client::askForCardChosen(const QVariant &ask_str)
 {
     JsonArray ask = ask_str.value<JsonArray>();
-    if (ask.size() != 7 || !JsonUtils::isStringArray(ask, 0, 2)
-        || !JsonUtils::isBool(ask[3]) || !JsonUtils::isNumber(ask[4])) return;
-
+    if (ask.size() != 9 || !JsonUtils::isStringArray(ask, 0, 2)
+        || !JsonUtils::isBool(ask[3]) || !JsonUtils::isNumber(ask[4]) || !JsonUtils::isNumberArray(ask, 7, 8))
+        return;
     QString player_name = ask[0].toString();
     QString flags = ask[1].toString();
     QString reason = ask[2].toString();
     bool handcard_visible = ask[3].toBool();
     Card::HandlingMethod method = (Card::HandlingMethod)ask[4].toInt();
-
     ClientPlayer *player = getPlayer(player_name);
     if (player == NULL) return;
-
     QList<int> disabled_ids;
     JsonUtils::tryParse(ask[5], disabled_ids);
-
     QList<int> handcards;
     JsonUtils::tryParse(ask[6], handcards);
-
-    emit cards_got(player, flags, reason, handcard_visible, method, disabled_ids, handcards);
+    int min_num = ask[7].toInt();
+    int max_num = ask[8].toInt();
+    emit cards_got(player, flags, reason, handcard_visible, method, disabled_ids, handcards, min_num, max_num);
     setStatus(AskForCardChosen);
 }
 
@@ -1762,10 +1799,38 @@ void Client::setMark(const QVariant &mark_var)
     int value = mark_str[2].toInt();
 
     ClientPlayer *player = getPlayer(who);
-    if (player) {
-        player->setMark(mark, value);
-        emit player_mark_changed();
-    }
+    player->setMark(mark, value);
+}
+
+void Client::setIntMark(const QVariant &mark_var)
+{
+    JsonArray mark_str = mark_var.value<JsonArray>();
+    if (mark_str.size() != 3) return;
+    if (!JsonUtils::isString(mark_str[0]) || !JsonUtils::isString(mark_str[1])) return;
+
+    QString who = mark_str[0].toString();
+    QString mark = mark_str[1].toString();
+    QList<int> value;
+    JsonUtils::tryParse(mark_str[2], value);
+
+    ClientPlayer *player = getPlayer(who);
+    player->setIntMark(mark, value);
+}
+
+void Client::setStringMark(const QVariant &mark_var)
+{
+    JsonArray mark_str = mark_var.value<JsonArray>();
+    if (mark_str.size() != 3) return;
+    if (!JsonUtils::isString(mark_str[0]) || !JsonUtils::isString(mark_str[1])) return;
+
+    QString who = mark_str[0].toString();
+    QString mark = mark_str[1].toString();
+
+    QStringList value;
+    JsonUtils::tryParse(mark_str[2], value);
+
+    ClientPlayer *player = getPlayer(who);
+    player->setStringMark(mark, value);
 }
 
 void Client::onPlayerChooseSuit(const QString &suit)
@@ -1835,6 +1900,11 @@ void Client::clearAG(const QVariant &)
     emit ag_cleared();
 }
 
+void Client::clearGB(const QVariant &)
+{
+    emit gb_cleared();
+}
+
 void Client::askForSinglePeach(const QVariant &arg)
 {
     JsonArray args = arg.value<JsonArray>();
@@ -1855,26 +1925,26 @@ void Client::askForSinglePeach(const QVariant &arg)
         pattern << "peach";
         _m_roomState.setCurrentCardUsePattern("peach");
     }
-    if (Self->hasFlag("Global_PreventPeach")) {
-        bool has_skill = false;
-        foreach (const Skill *skill, Self->getVisibleSkillList(true)) {
-            const ViewAsSkill *view_as_skill = ViewAsSkill::parseViewAsSkill(skill);
-            if (view_as_skill && view_as_skill->isAvailable(Self, CardUseStruct::CARD_USE_REASON_RESPONSE_USE, pattern.join("+"))) {
-                has_skill = true;
-                break;
-            }
-        }
-        if (!has_skill) {
-            pattern.removeOne("peach");
-            if (pattern.isEmpty()) {
-                onPlayerResponseCard(NULL);
-                return;
-            }
-        } else {
-            Self->setFlags("Client_PreventPeach");
-            Self->setCardLimitation("use", "Peach");
-        }
-    }
+//    if (Self->hasFlag("Global_PreventPeach")) {
+//        bool has_skill = false;
+//        foreach (const Skill *skill, Self->getVisibleSkillList(true)) {
+//            const ViewAsSkill *view_as_skill = ViewAsSkill::parseViewAsSkill(skill);
+//            if (view_as_skill && view_as_skill->isAvailable(Self, CardUseStruct::CARD_USE_REASON_RESPONSE_USE, pattern.join("+"))) {
+//                has_skill = true;
+//                break;
+//            }
+//        }
+//        if (!has_skill) {
+//            pattern.removeOne("peach");
+//            if (pattern.isEmpty()) {
+//                onPlayerResponseCard(NULL);
+//                return;
+//            }
+//        } else {
+//            Self->setFlags("Client_PreventPeach");
+//            Self->setCardLimitation("use", "Peach");
+//        }
+//    }
     _m_roomState.setCurrentCardUsePattern(pattern.join("+"));
     m_isDiscardActionRefusable = true;
     setStatus(RespondingUse);
@@ -2003,6 +2073,22 @@ void Client::askForMoveCards(const QVariant &arg)
         packet.setMessageBody(stepArgs);
         recorder->recordLine(packet.toJson());
     }
+}
+
+void Client::askForTransferFieldCard(const QVariant &arg)
+{
+    JsonArray args = arg.value<JsonArray>();
+    if (args.isEmpty())
+        return;
+
+    ClientPlayer *playerA = getPlayer(args[0].toString());
+    ClientPlayer *playerB = getPlayer(args[1].toString());
+    QString reason = args[2].toString();
+    bool equipArea = args[3].toBool();
+    bool judgingArea = args[4].toBool();
+
+    emit fieldcardtransfer(playerA, playerB, reason, equipArea, judgingArea);
+    setStatus(AskForTransferFieldCard);
 }
 
 void Client::showAllCards(const QVariant &arg)
@@ -2170,6 +2256,15 @@ void Client::askForPlayerChosen(const QVariant &players)
     if (args.size() >= 6 && JsonUtils::isString(args[5]))
         skill_position = args[5].toString();
 
+    QStringList qiaobianPattern;
+    if (args.size() >= 7 && JsonUtils::isBool(args[6]) && JsonUtils::isBool(args[7])) {
+        if (args[6].toBool())
+            qiaobianPattern << "equipArea";
+        if (args[7].toBool())
+            qiaobianPattern << "judgingArea";
+    }
+    _m_roomState.setCurrentCardUsePattern(qiaobianPattern.join(","));
+
     QString text;
     QString prompt = args[2].toString();
     if (!prompt.isEmpty()) {
@@ -2186,43 +2281,6 @@ void Client::askForPlayerChosen(const QVariant &players)
     prompt_doc->setHtml(text);
 
     setStatus(AskForPlayerChoose);
-}
-
-void Client::globalCardChosen(const QVariant &ask_str)
-{
-    JsonArray args = ask_str.value<JsonArray>();
-    if (args.size() < 10 || !JsonUtils::isBool(args[7]) || !JsonUtils::isNumber(args[4]) || !JsonUtils::isNumber(args[5])) return;
-
-    players_to_choose.clear();
-    JsonUtils::tryParse(args[0], players_to_choose);
-    skill_name = args[1].toString();
-    skill_to_invoke = args[2].toString();
-    choose_min_num = args[4].toInt();
-    m_isDiscardActionRefusable = (args[4].toInt() == 0);
-    choose_max_num = args[5].toInt();
-
-    QString prompt = args[3].toString();
-    if (!prompt.isEmpty()) {
-        QStringList texts = prompt.split(":");
-        text = setPromptList(texts);
-    }
-    prompt_doc->setHtml(text);
-
-    type = args.at(6).toInt();
-    handcard_visible = args[7].toBool();
-
-    int i = 8;
-    targets_cards.clear();
-    for (int x = 0; x < players_to_choose.length(); x++) {
-        QList<int> ids;
-        JsonUtils::tryParse(args[i], ids);
-        targets_cards.insert(players_to_choose.at(x), ids);
-        i++;
-    }
-    disabled_ids.clear();
-    JsonUtils::tryParse(args[i], disabled_ids);
-
-    setStatus(GlobalCardChosen);
 }
 
 void Client::onPlayerReplyYiji(const Card *card, const Player *to)
@@ -2271,6 +2329,16 @@ void Client::onPlayerReplyMoveCards(const QList<int> &up_cards, const QList<int>
         packet.setMessageBody(JsonArray() << S_GUANXING_FINISH);
         recorder->recordLine(packet.toJson());
     }
+}
+
+void Client::onPlayerReplyFieldCardTransfer(const QList<int> &cards)
+{
+    JsonArray decks;
+    decks << JsonUtils::toJsonArray(cards);
+
+    replyToServer(S_COMMAND_SKILL_TRANSFERFIELDCARDS, decks);
+
+    setStatus(NotActive);
 }
 
 void Client::onPlayerDoGuanxingStep(int from, int to)
@@ -2536,4 +2604,25 @@ void Client::setAvailableCards(const QVariant &pile)
     QList<int> drawPile;
     if (JsonUtils::tryParse(pile, drawPile))
         available_cards = drawPile;
+}
+
+void Client::updateGeneralPile(const QVariant &arg)
+{
+    JsonArray args = arg.value<JsonArray>();
+    if (args.size() != 4 || !JsonUtils::isString(args[0]) || !JsonUtils::isString(args[1]) || !JsonUtils::isBool(args[3]))
+        return;
+
+    ClientPlayer *who = getPlayer(args[0].toString());
+    QString pile_name = args[1].toString();
+    QStringList general_names = args[2].toStringList();
+    if (!args[3].toBool() && who != Self) {
+        QStringList null_names;
+        for (int i = 0; i < general_names.length(); i++) {
+            null_names.append("unknown");
+        }
+        general_names = null_names;
+    }
+
+    if (who)
+        who->changeGeneralPile(pile_name, general_names);
 }

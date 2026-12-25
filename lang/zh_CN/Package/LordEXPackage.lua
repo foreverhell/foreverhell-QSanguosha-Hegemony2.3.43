@@ -25,6 +25,7 @@ return {
 	
 	["#huaxin"] = "渊清玉洁",
 	["huaxin"] = "华歆",
+	["designer:huaxin"] = "韩旭",
 	["illustrator:huaxin"] = "秋呆呆",
 	["wanggui"] = "望归",
 	[":wanggui"] = "当你造成或受到伤害后，若你于当前回合内未发动过此技能且此武将牌处于明置状态且你的另一张武将牌：处于明置状态，你可令与你势力相同的角色各摸一张牌；"..
@@ -43,6 +44,7 @@ return {
 	
 	["#luyusheng"] = "义姑",
 	["luyusheng"] = "陆郁生",
+	["designer:luyusheng"] = "韩旭",
 	["illustrator:luyusheng"] = "君桓文化",
 	["zhente"] = "贞特",
 	[":zhente"] = "当你成为黑色基本牌或黑色普通锦囊牌的目标后，若使用者不为你且你于当前回合内未发动过此技能，你可令其选择：1.其于此回合内不能使用黑色的牌；2.此牌对此目标无效。",
@@ -67,6 +69,7 @@ return {
 
 	["#zongyux"] = "九酝鸿胪",
 	["zongyux"] = "宗预",
+	["designer:zongyux"] = "韩旭",
 	["illustrator:zongyux"] = "铁杵",
 	["qiao"] = "气傲",
 	[":qiao"] = "当你成为牌的目标后，若使用者为其他势力角色且你于当前回合内发动此技能的次数＜2，你可弃置其一张牌▶你弃置一张牌。",
@@ -79,6 +82,7 @@ return {
 	
 	["#miheng"] = "狂傲奇人",
 	["miheng"] = "祢衡",
+	["designer:miheng"] = "韩旭",
 	["illustrator:miheng"] = "MuMu",
 	["kuangcai"] = "狂才",
 	[":kuangcai"] = "锁定技，①你于回合内使用牌无距离关系的限制且无次数限制。②弃牌阶段开始时，若你于此回合内："..
@@ -94,6 +98,7 @@ return {
 
 	["#fengxi"] = "东吴苏武",
 	["fengxi"] = "冯熙",
+	["designer:fengxi"] = "韩旭",
 	["illustrator:fengxi"] = "匠人绘",
 	["yusui"] = "玉碎",
 	[":yusui"] = "当你成为黑色牌的目标后，若使用者与你势力不同且你于当前回合内未发动过此技能，你可失去1点体力▶"..
@@ -112,6 +117,7 @@ return {
 
 	["#dengzhi"] = "绝境的外交家",
 	["dengzhi"] = "邓芝",
+	["designer:dengzhi"] = "韩旭",
 	["illustrator:dengzhi"] = "凝聚永恒",
 	["jianliang"] = "简亮",
 	[":jianliang"] = "摸牌阶段开始时，若你是手牌数最小的角色，你可令与你势力相同的角色各摸一张牌。",
@@ -129,6 +135,7 @@ return {
 	
 	["#xunchen"] = "三公谋主",
 	["xunchen"] = "荀谌",
+	["designer:xunchen"] = "韩旭",
 	["illustrator:xunchen"] = "凝聚永恒",
 	["fenglve"] = "锋略",
 	[":fenglve"] = "出牌阶段限一次，你可与一名角色拼点▶{若：你赢，其将区域里两张牌交给你；其赢，你将一张牌交给其}。你可令其于其下个回合结束之前拥有〖锋略（纵横）〗。",
@@ -146,6 +153,7 @@ return {
 	
 	["#yanghu"] = "制纮同轨",
 	["yanghu"] = "羊祜",
+	["designer:yanghu"] = "韩旭",
 	["illustrator:yanghu"] = "匠人绘",
 	["deshao"] = "德劭",
 	[":deshao"] = "当黑色牌指定目标后，若使用者不为你且其处于明置状态的武将牌数不大于你且此目标对应的角色为你且此牌的目标对应的角色数为1且"..
@@ -177,6 +185,7 @@ return {
 	["#jianggan"] = "锋镝悬信",
 	["jianggan"] = "蒋干",
 	["illustrator:jianggan"] = "biou09",
+	["designer:jianggan"] = "韩旭",
 	["weicheng"] = "伪诚",
 	[":weicheng"] = "当你的手牌移至其他角色的手牌区后，若你的手牌数小于你的体力值，你可摸一张牌。",
 	["daoshu"] = "盗书",
@@ -189,6 +198,7 @@ return {
 	
 	["#zhouyi"] = "靛情雨黛",
 	["zhouyi"] = "周夷",
+    ["designer:zhouyi"] = "韩旭",
 	["illustrator:zhouyi"] = "Tb罗根",
 	["zhukou"] = "逐寇",
 	[":zhukou"] = "当你于一名角色的出牌阶段内造成伤害后，若你于此阶段内于造成此伤害之前未造成过伤害，你可摸X张牌（X=min{你于此回合内使用过的牌数,5}）。",
@@ -203,6 +213,7 @@ return {
 	
 	["#nanhualaoxian"] = "仙人指路",
 	["nanhualaoxian"] = "南华老仙",
+	["designer:nanhualaoxian"] = "韩旭",
 	["illustrator:nanhualaoxian"] = "君桓文化",
 	["gongxiu"] = "共修",
 	[":gongxiu"] = "摸牌阶段，你可令额定摸牌数-1▶你选择：1.令至多X名角色各摸一张牌，你于下次发动此技能时不能选择此项；2.令至多X名角色各弃置一张牌，你于下次发动此技能时不能选择此项。（X为你的体力上限）",
@@ -242,6 +253,7 @@ return {
 	
 	["#lvlingqi"] = "无双虓姬",
 	["lvlingqi"] = "吕玲绮",
+	["designer:lvlingqi"] = "xat1k",
 	["illustrator:lvlingqi"] = "君桓文化",
 	["guowu"] = "帼武",
 	[":guowu"] = "出牌阶段开始时，你可展示所有手牌▶你获得X枚“帼武”（X为你以此法展示的牌中的类别数）。{你随机获得弃牌堆里的一张【杀】。"..
@@ -293,6 +305,7 @@ return {
 	["MOL"] = "十年经典",
 
 	["#duyu"] = "文成武德",
+	["designer:duyu"] = "陈磊",
 	["duyu"] = "杜预",
 	["illustrator:duyu"] = "鬼画府",
 	["wuku"] = "武库",
@@ -381,7 +394,7 @@ return {
 
 	["#panjinshu"] = "神女",
 	["panjinshu"] = "潘谨淑",
-	["illustrator:panjinshu"] = "杨杨和夏季",
+	["illustrator:panjinshu"] = "",
 	["zhiren"] = "织纴",
 	[":zhiren"] = "当你于回合内使用第一张非转化的红色牌时，你可以选择一项：1.观看牌堆顶的X张牌，然后以任意顺序置于牌堆顶或牌堆底（X为此牌字数）；"..
 	"2.弃置一名其他女性角色的装备牌。",
@@ -459,6 +472,7 @@ return {
 
 	["#chendao"] = "白毦督",
 	["chendao"] = "陈到",
+	["designer:chendao"] = "荼蘼",
 	["illustrator:chendao"] = "王立雄",
 	["wanglie"] = "往烈",
 	[":wanglie"] = "①若你于出牌阶段内未使用过牌，你于此阶段内使用的下一张牌无距离关系的限制。②当【杀】或普通锦囊牌于出牌阶段内被使用时，若使用者为你，"..
@@ -478,6 +492,7 @@ return {
 
 	["#zumao"] = "碧血染赤帻",
 	["zumao"] = "祖茂",
+	["designer:zumao"] = "红莲的焰神",
 	["illustrator:zumao"] = "DH",
 	["yinbingx"] = "引兵",
 	[":yinbingx"] = "①结束阶段开始时，你可将至少一张不为基本牌的牌置于武将牌上（均称为“帻”）。②当你受到渠道为【杀】或【决斗】的伤害后，你将一张“帻”置入弃牌堆。",
@@ -492,6 +507,7 @@ return {
 
 	["#fuwan"] = "沉毅的国丈",
 	["fuwan"] = "伏完",
+	["designer:fuwan"] = "嘉言懿行",
 	["illustrator:fuwan"] = "LiuHeng",
 	["moukui"] = "谋溃",
 	[":moukui"] = "当【杀】指定目标后，若使用者为你，你可选择：1.摸一张牌；2.弃置此目标对应的角色的一张牌▶(→)当此【杀】被其使用的【闪】抵消后，你令其弃置你的一张牌。",
@@ -523,6 +539,7 @@ return {
 	["#huaxiong"] = "魔将",
 	["huaxiong"] = "华雄",
 	["illustrator:huaxiong"] = "地狱许",
+	["designer:huaxiong"] = "Loun老萌",
 	["yaowu"] = "耀武",
 	[":yaowu"] = "限定技，当你造成伤害后，若此武将牌处于暗置状态，你可发动此技能▶你加2点体力上限，回复2点体力→当你死亡后，与你势力相同的角色各失去1点体力。",
 	["shiyong"] = "恃勇",
@@ -546,6 +563,7 @@ return {
 
 	["#xiahoushang"] = "魏胤前驱",
 	["xiahoushang"] = "夏侯尚",
+	["designer:xiahoushang"] = "豌豆&老萌",
 	["illustrator:xiahoushang"] = "M云涯",
 	["tanfeng"] = "探锋",
 	[":tanfeng"] = "准备阶段开始时，你可弃置一名其他势力角色区域里的一张牌▶其可选择一个除准备阶段外的阶段▷你对其造成1点火焰伤害，跳过此阶段。",
@@ -581,7 +599,7 @@ return {
 
 	["#xianglang"] = "校书翾翻",
 	["xianglang"] = "向朗",
-	["illustrator:xianglang"] = "匠人绘",
+	["illustrator:xianglang"] = "",
 	["kanji"] = "勘集",
 	[":kanji"] = "出牌阶段限一次，你可以展示所有手牌，若每张牌花色均不同，你摸两张牌，然后若因此使手牌满足四种花色，则你跳过本回合的弃牌阶段。",
 	["qianzheng"] = "愆正",
@@ -598,6 +616,7 @@ return {
 	
 	["#mengda"] = "怠军反复",
 	["mengda"] = "孟达",
+	["designer:mengda"] = "韩旭",
 	["illustrator:mengda"] = "张帅",
 	["qiuan"] = "求安",
 	[":qiuan"] = "当你受到伤害时，若没有“函”，你可将是此伤害的渠道的牌对应的所有实体牌置于你的武将牌上（均称为“函”）▶你防止此伤害。",
@@ -611,6 +630,7 @@ return {
 	
 	
 	["#tangzi"] = "得时识风",
+	["designer:tangzi"] = "荼蘼（韩旭）",
 	["tangzi"] = "唐咨",
 	["illustrator:tangzi"] = "凝聚永恒",
 	["xingzhao"] = "兴棹",
@@ -639,6 +659,7 @@ return {
 	
 	
 	["#mifangfushiren"] = "逐驾迎尘",
+	["designer:mifangfushiren"] = "Loun老萌",
 	["mifangfushiren"] = "糜芳＆傅士仁",
 	["&mifangfushiren"] = "糜芳傅士仁",
 	["illustrator:mifangfushiren"] = "木美人",
@@ -649,6 +670,7 @@ return {
 	
 	
 	["#liuqi"] = "居外而安",
+	["designer:liuqi"] = "荼蘼（韩旭）",
 	["liuqi"] = "刘琦",
 	["illustrator:liuqi"] = "绘聚艺堂",
 	["wenji"] = "问计",
@@ -662,6 +684,7 @@ return {
 	["#WenjiEffect"] = "%from 的%arg效果生效，【%arg2】不能被响应",
 	
 	["#shixie"] = "百粤灵欹",
+	["designer:shixie"] = "韩旭",
 	["shixie"] = "士燮",
 	["illustrator:shixie"] = "磐蒲",
 	["biluan"] = "避乱",
@@ -676,6 +699,7 @@ return {
 	["lixia_effect:draw"] = "令%from摸两张牌",
 
 	["#zhonghui"] = "桀骜的野心家",
+	["designer:zhonghui"] = "韩旭",
 	["zhonghui"] = "钟会",
 	["illustrator:zhonghui"] = "磐蒲",
 	["quanji"] = "权计",
@@ -691,6 +715,7 @@ return {
 	["#dongzhao"] = "移尊易鼎",
 	["dongzhao"] = "董昭",
 	["illustrator:dongzhao"] = "小牛",
+	["designer:dongzhao"] = "逍遥鱼叔",
 	["quanjin"] = "劝进",
 	[":quanjin"] = "出牌阶段限一次，你可将一张手牌交给于此阶段内受到过伤害的角色▶其选择是否执行军令。若其选择：是，你摸一张牌；"..
 		"否且你不是手牌数最大的角色，你摸X张牌（X=min{手牌数最大的角色的手牌数-你的手牌数,5}）。",
@@ -705,7 +730,7 @@ return {
 	["jianyan"] = "建言",
 	[":jianyan"] = "蜀势力技。出牌阶段限一次，你可选择一种类别/颜色▶若牌堆里：有此类别/颜色的牌，{系统亮出牌堆里的第一张为此类别/颜色的牌。你令一名男性角色获得此牌}；没有此类别/颜色的牌且弃牌堆里有此类别/颜色的牌，洗牌，{系统亮出牌堆里的第一张为此类别/颜色的牌。你令一名男性角色获得此牌}。",
 	["jujian"] = "举荐",
-	[":jujian"] = "结束阶段开始时，你可弃置一张不为基本牌的牌并选择一名与你势力相同的角色▶你令其变更，若变更后的武将牌含有锁定技，你与其各摸两张牌。",
+	[":jujian"] = "结束阶段开始时，你可弃置一张不为基本牌的牌并选择一名与你势力相同的其他角色▶你令其变更，若变更后的武将牌含有锁定技，你与其各摸两张牌。",
 	["@jianyan-choice"] = "建言：选择你要检索的卡牌种类（颜色或者类别）",
 	["@jianyan-give"] = "建言：请选择一名男性角色，将展示的卡牌【%arg %arg2】交给该角色",
 	["#JianyanChoice"] = "%from 选择了 %arg",
@@ -715,6 +740,7 @@ return {
 	["#wujing"] = "汗马鎏金",
 	["wujing"] = "吴景",
 	["illustrator:wujing"] = "小牛",
+	["designer:wujing"] = "逍遥鱼叔",
 	["diaogui"] = "调归",
 	[":diaogui"] = "出牌阶段限一次，你可使用对应的实体牌为一张装备牌的【调虎离山】▶若有于你使用此牌之前不相邻且均与你势力相同的相邻的角色，"..
 		"你摸X张牌（X为这些角色中与其处于同一队列的角色数的最大值）。",
@@ -726,6 +752,7 @@ return {
 	["#yanbaihu"] = "豺牙落涧",
 	["yanbaihu"] = "严白虎",
 	["illustrator:yanbaihu"] = "YanBai",
+	["designer:yanbaihu"] = "逍遥鱼叔",
 	["zhidao"] = "雉盗",
 	[":zhidao"] = "锁定技，出牌阶段开始时，你选择一名其他角色▶你至其的距离于此回合内视为1，除其外的的其他角色于此回合内不是你使用牌的合法目标"..
 		"(→)你于此回合出牌阶段内对其造成伤害后，若你于此阶段内于造成此伤害之前未对其造成过伤害，你获得其区域里的一张牌。",
@@ -787,6 +814,7 @@ return {
 	["trick_show:show_deputy"] = "明置副将",
 
 	["#simazhao"] = "嘲风开天",
+	["designer:simazhao"] = "韩旭",
 	["simazhao"] = "司马昭",
 	["illustrator:simazhao"] = "凝聚永恒",
 	["suzhi"] = "夙智",
@@ -801,6 +829,7 @@ return {
 	
 	["#xuyou"] = "毕方矫翼",
 	["xuyou"] = "许攸",
+	["designer:xuyou"] = "逍遥鱼叔",
 	["illustrator:xuyou"] = "猎枭",
 	["chenglve"] = "成略",
 	[":chenglve"] = "当牌使用结算结束后，若使用者与你势力相同且此牌的目标数大于1，你可令其摸一张牌▶若你受到过渠道为此牌的伤害，"..
@@ -812,6 +841,7 @@ return {
 
 	["#xiahouba"] = "棘途壮志",
 	["xiahouba"] = "夏侯霸",
+	["designer:xiahouba"] = "逍遥鱼叔",
 	["illustrator:xiahouba"] = "小牛",
 	["baolie"] = "豹烈",
 	[":baolie"] = "锁定技，①出牌阶段开始时，你选择所有攻击范围内有你且（你明置后会）与你势力不同的角色▶这些角色各{需对包括你在内的角色使用【杀】，否则你弃置其一张牌}。"..
@@ -821,6 +851,7 @@ return {
 
 	["#zhugeke"] = "兴家赤族",
 	["zhugeke"] = "诸葛恪",
+	["designer:zhugeke"] = "逍遥鱼叔",
 	["illustrator:zhugeke"] = "猎枭",
 	["aocai"] = "傲才",
 	[":aocai"] = "当你于回合外需要使用/打出基本牌时，你可观看牌堆顶的两张牌并可使用/打出对应的实体牌为其中的与此基本牌牌名相同的一张牌且与此基本牌牌名相同的牌。",
@@ -833,6 +864,7 @@ return {
 
 	["#sunchen"] = "食髓的朝堂客",
 	["sunchen"] = "孙綝",
+	["designer:sunchen"] = "逍遥鱼叔",
 	["illustrator:sunchen"] = "depp",
 	["shilu"] = "嗜戮",
 	[":shilu"] = "①当一名角色死亡后，你可将其所有武将牌置于你的武将牌上（均称为“戮”）▶若其是你杀死的，你随机将武将牌里的两张武将牌置于你的武将牌上（均称为“戮”）。"..
@@ -871,6 +903,7 @@ return {
 	["#panjun"] = "逆鳞之砥",
 	["panjun"] = "潘濬",
 	["illustrator:panjun"] = "Domi",
+	["designer:panjun"] = "逍遥鱼叔",
 	["congcha"] = "聪察",
 	[":congcha"] = "①准备阶段开始时，你可选择一名没有势力的角色▶(→)当其于你的下个回合开始之前第一次明置武将牌后，若其与你：势力相同，你与其各摸两张牌；势力不同，其失去1点体力。"..
 		"②摸牌阶段，若所有角色均有势力，你可令额定摸牌数+2。",
@@ -882,6 +915,7 @@ return {
 	["#wenqin"] = "勇而无算",
 	["wenqin"] = "文钦",
 	["illustrator:wenqin"] = "匠人绘-零二",
+	["designer:wenqin"] = "逍遥鱼叔",
 	["jinfa"] = "矜伐",
 	[":jinfa"] = "出牌阶段限一次，你可弃置一张牌并选择一名有牌的其他角色▶其选择：1.令你获得其一张牌；2.将一张装备牌交给你，若此牌在你的手牌区里为黑桃，"..
 		"其对你使用无对应的实体牌的普【杀】。",
@@ -889,6 +923,7 @@ return {
 
 	["#huangzu"] = "遮山扼江",
 	["huangzu"] = "黄祖",
+	["designer:huangzu"] = "逍遥鱼叔",
 	["illustrator:huangzu"] = "YanBai",
 	["xishe"] = "袭射",
 	[":xishe"] = "其他角色的准备阶段开始时，若其存活，你可弃置装备区里的一张牌▶你对其使用无对应的实体牌的普【杀】（无距离关系的限制，若其体力值小于你，所有角色不能响应此【杀】），"..
@@ -897,6 +932,7 @@ return {
 	
 	["#gongsunyuan"] = "狡黠的投机者",
 	["gongsunyuan"] = "公孙渊",
+	["designer:gongsunyuan"] = "逍遥鱼叔",
 	["illustrator:gongsunyuan"] = "猎枭",
 	["huaiyi"] = "怀异",
 	[":huaiyi"] = "出牌阶段限一次，你可展示所有手牌▶若不为同一颜色，你选择一种颜色，弃置所有为此颜色的手牌，选择至多X名有牌的其他角色，"..
@@ -931,6 +967,7 @@ return {
 
 	["#sufei"] = "诤友投明",
 	["sufei"] = "苏飞",
+	["designer:sufei"] = "逍遥鱼叔",
 	["illustrator:sufei"] = "Domi",
 	["lianpian"] = "联翩",
 	[":lianpian"] = "①结束阶段开始时，若你于此回合内弃置过所有角色的牌数之和大于你的体力值，你可令一名与你势力相同的角色将手牌补至X张（X为其体力上限）。"..
@@ -944,6 +981,7 @@ return {
 	["#liuba"] = "清河一鲲",
 	["liuba"] = "刘巴",
 	["illustrator:liuba"] = "Mr_Sleeping",
+	["designer:liuba"] = "逍遥鱼叔",
 	["tongdu"] = "统度",
 	[":tongdu"] = "与你势力相同的角色的结束阶段开始时，（你令）其可摸X张牌（X=min{其于此回合的弃牌阶段内弃置过的牌数, 3}）。",
 	["qingyin"] = "清隐",
@@ -952,6 +990,7 @@ return {
 
 	["#zhuling"] = "五子之亚",
 	["zhuling"] = "朱灵",
+	["designer:zhuling"] = "逍遥鱼叔",
 	["illustrator:zhuling"] = "YanBai",
 	["juejue"] = "决绝",
 	[":juejue"] = "①弃牌阶段开始时，你可失去1点体力▶(→)此阶段结束时，若你于此阶段内弃置过你的牌，你令其他角色各选择：1.将X张手牌置入弃牌堆（X为你于此阶段内弃置过你的牌数）；"..

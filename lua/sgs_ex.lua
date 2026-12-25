@@ -661,7 +661,6 @@ function sgs.CreateZeroCardViewAsSkill(spec)
 	end
 
 	function skill:view_as(cards)
-		if type(cards) == "number" then return nil end
 		if #cards > 0 then return nil end
 		return spec.view_as(self)
 	end

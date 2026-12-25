@@ -57,6 +57,7 @@ protected:
     virtual bool _addCardItems(QList<CardItem *> &card_items, const CardsMoveStruct &moveInfo) = 0;
     QList<CardItem *> _createCards(QList<int> card_ids);
     CardItem *_createCard(int card_id);
+    CardItem *_createCard(const Card *card);
     void _disperseCards(QList<CardItem *> &cards, QRectF fillRegion, Qt::Alignment align, bool useHomePos, bool keepOrder);
     void _disperseCards(QList<CardItem *> &cards, QPointF center, bool useHomePos);
     void _playMoveCardsAnimation(QList<CardItem *> &cards, bool destroyCards);
@@ -158,7 +159,9 @@ public slots:
     // Mogara
     // March 14 2014
     //************************************
-    void updatePile(const QString &pile_name);
+    void updatePile(const QString &pile_name, bool is_card_pile);
+    void updateTip(const QString &tag_name, const QStringList &value);
+
     void updateKingdom(const QString &kingdom);
     void updateMarks();
     void updateVotes(bool need_select = true, bool display_1 = false);
@@ -169,7 +172,9 @@ public slots:
     void hideLiegong();
     void onRemovedChanged();
     virtual void showSeat();
+    virtual void showIntMark();
     virtual void showPile();
+    virtual void showGeneralPile();
     virtual void hidePile();
     virtual void refresh();
 
@@ -226,8 +231,8 @@ protected:
     void _updateFloatingArea();
     // We use QList of cards instead of a single card as parameter here, just in case
     // we need to do group animation in the future.
-    virtual void addEquips(QList<CardItem *> &equips);
-    virtual QList<CardItem *> removeEquips(const QList<int> &cardIds);
+    virtual void addEquips(QList<CardItem *> &equips, bool dashbord);
+    virtual QList<CardItem *> removeEquips(const QList<int> &cardIds, bool dashbord);
     virtual void addDelayedTricks(QList<CardItem *> &judges);
     virtual QList<CardItem *> removeDelayedTricks(const QList<int> &cardIds);
     virtual void updateDelayedTricks();

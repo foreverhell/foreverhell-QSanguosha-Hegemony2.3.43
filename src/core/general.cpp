@@ -59,28 +59,6 @@ QString General::getKingdom() const
     return kingdom;
 }
 
-QString General::getSecondKingdom() const
-{
-    return second_kingdom;
-}
-
-void General::setSecondKingdom(const QString &value)
-{
-    second_kingdom = value == kingdom ? QString() : value;
-}
-
-QString General::sharedKingdom(const General *other) const
-{
-    if (!other)
-        return QString();
-    if (kingdom == other->kingdom || kingdom == other->second_kingdom)
-        return kingdom;
-    if (!second_kingdom.isEmpty()
-        && (second_kingdom == other->kingdom || second_kingdom == other->second_kingdom))
-        return second_kingdom;
-    return QString();
-}
-
 bool General::isMale() const
 {
     return gender == Male;
@@ -131,6 +109,39 @@ int General::getMaxHpDeputy() const
     return double_max_hp + deputy_max_hp_adjusted_value;
 }
 
+bool General::isDoubleKingdoms() const
+{
+    return !subordinate_kingdom.isEmpty();
+}
+
+QString General::getSubordinateKingdom() const
+{
+    return subordinate_kingdom;
+}
+
+QStringList General::getKingdoms() const
+{
+    QStringList kindoms;
+    kindoms << kingdom;
+    if (isDoubleKingdoms())
+        kindoms << subordinate_kingdom;
+    return kindoms;
+}
+
+QStringList General::compareKingdomsWith(const General *another) const
+{
+    QStringList compare_kingdoms;
+    if (another->getKingdom() == "careerist")
+        return compare_kingdoms;
+    if (kingdom == "careerist")
+        return another->getKingdoms();
+    foreach (QString sub_kingdom, getKingdoms()) {
+        if (another->getKingdoms().contains(sub_kingdom))
+            compare_kingdoms.append(sub_kingdom);
+    }
+    return compare_kingdoms;
+}
+
 void General::addSkill(Skill *skill)
 {
     skill->setParent(this);
@@ -152,23 +163,23 @@ bool General::hasSkill(const QString &skill_name) const
     return skill_set.contains(skill_name) || extra_set.contains(skill_name);
 }
 
-QList<const Skill *> General::getSkillList(bool relate_to_place, bool head_only) const
+QList<const Skill *> General::getSkillList(bool relate_to_place, bool head_only, const QString &kingdom) const
 {
     QList<const Skill *> skills;
     foreach (const QString &skill_name, skillname_list) {
         const Skill *skill = Sanguosha->getSkill(skill_name);
         Q_ASSERT(skill != NULL);
-        if (relate_to_place && !skill->relateToPlace(!head_only))
+        if (relate_to_place && !skill->relateToPlace(!head_only) && skill->relateToKingdom(kingdom))
             skills << skill;
         else if (!relate_to_place) skills << skill;
     }
     return skills;
 }
 
-QList<const Skill *> General::getVisibleSkillList(bool relate_to_place, bool head_only) const
+QList<const Skill *> General::getVisibleSkillList(bool relate_to_place, bool head_only, const QString &kingdom) const
 {
     QList<const Skill *> skills;
-    foreach (const Skill *skill, getSkillList(relate_to_place, head_only)) {
+    foreach (const Skill *skill, getSkillList(relate_to_place, head_only, kingdom)) {
         if (skill->isVisible())
             skills << skill;
     }
@@ -176,9 +187,9 @@ QList<const Skill *> General::getVisibleSkillList(bool relate_to_place, bool hea
     return skills;
 }
 
-QSet<const Skill *> General::getVisibleSkills(bool relate_to_place, bool head_only) const
+QSet<const Skill *> General::getVisibleSkills(bool relate_to_place, bool head_only, const QString &kingdom) const
 {
-    return getVisibleSkillList(relate_to_place, head_only).toSet();
+    return getVisibleSkillList(relate_to_place, head_only, kingdom).toSet();
 }
 
 QSet<const TriggerSkill *> General::getTriggerSkills() const
@@ -200,6 +211,11 @@ void General::addRelateSkill(const QString &skill_name)
 QStringList General::getRelatedSkillNames() const
 {
     return related_skills;
+}
+
+bool General::ownSkill(const QString &skill_name) const
+{
+    return hasSkill(skill_name) || related_skills.contains(skill_name);
 }
 
 QString General::getPackage() const
@@ -254,6 +270,8 @@ QString General::getSkillDescription(bool include_name, bool inToolTip, bool inc
     if (include_name) {
         QString color_str = Sanguosha->getKingdomColor(kingdom).name();
         QString name = QString("<font color=%1><b>%2</b></font>     ").arg(color_str).arg(Sanguosha->translate(objectName()));
+        if (isDoubleKingdoms())
+            name.prepend(QString("<img src='image/kingdom/icon/%1.png'/>    ").arg(subordinate_kingdom));
         name.prepend(QString("<img src='image/kingdom/icon/%1.png'/>    ").arg(kingdom));
         int region = double_max_hp;
         int waken = 0;
@@ -354,10 +372,8 @@ bool General::isCompanionWith(const QString &name) const
 {
     const General *other = Sanguosha->getGeneral(name);
     Q_ASSERT(other);
-    if (sharedKingdom(other).isEmpty())
-        return false;
-    return lord || other->lord || companions.contains(name)
-        || other->companions.contains(objectName());
+    return (lord && other->getKingdoms().contains(kingdom)) || (other->lord && getKingdoms().contains(other->kingdom))
+            || companions.contains(name) || other->companions.contains(objectName());
 }
 
 void General::setHeadMaxHpAdjustedValue(int adjusted_value /* = -1 */)
@@ -368,6 +384,11 @@ void General::setHeadMaxHpAdjustedValue(int adjusted_value /* = -1 */)
 void General::setDeputyMaxHpAdjustedValue(int adjusted_value /* = -1 */)
 {
     deputy_max_hp_adjusted_value = adjusted_value;
+}
+
+void General::setSubordinateKingdom(const QString &kingdom)
+{
+    subordinate_kingdom = kingdom;
 }
 
 int General::skinCount() const

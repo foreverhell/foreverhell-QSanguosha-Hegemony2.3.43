@@ -25,7 +25,8 @@ Bin/
 /builds/vs201[0235]/ipch
 /builds/vs2015/QSanguosha.VC.db
 *.opensdf
-/extensions
+/extensions/*
+!/extensions/Xmode.lua
 *~
 *.kdev4
 .cproject
@@ -62,8 +63,10 @@ libGLESv2.dll
 /QSanguosha.app/
 *.pd_
 *.lastcodeanalysissucceeded
-/etc/customScenes/custom_scenario.txt
-/etc
+/etc/*
+!/etc/customScenes/
+/etc/customScenes/*
+!/etc/customScenes/custom_scenario.txt
 OGLdpf.log
 QtQuick.2/
 src/bot_version.cpp

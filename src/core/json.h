@@ -82,9 +82,8 @@ namespace JsonUtils
 
     inline bool isNumber(const QVariant &var)
     {
-        const int type = var.userType();
-        return type == QMetaType::Double || type == QMetaType::Int || type == QMetaType::UInt
-            || type == QMetaType::LongLong || type == QMetaType::ULongLong;
+        //three number types defined by JsonCPP
+        return var.userType() == QMetaType::Double || var.userType() == QMetaType::Int || var.userType() == QMetaType::UInt;
     }
 
     inline bool isString(const QVariant &var)

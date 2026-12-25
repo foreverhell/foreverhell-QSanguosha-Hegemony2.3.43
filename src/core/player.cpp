@@ -33,7 +33,7 @@ Player::Player(QObject *parent)
     actual_general1(NULL), actual_general2(NULL),
     general1_showed(false), general2_showed(false),
     phase(NotActive),
-    weapon(NULL), armor(NULL), defensive_horse(NULL), offensive_horse(NULL), treasure(NULL),
+    weapon(NULL), armor(NULL), defensive_horse(NULL), offensive_horse(NULL), treasure(NULL), special_horse(NULL),
     face_up(true), chained(false), removed(false), scenario_role_shown(false)
 {
 }
@@ -110,6 +110,11 @@ bool Player::isWounded() const
         return true;
     else
         return hp < max_hp;
+}
+
+bool Player::canRecover() const
+{
+    return isAlive() && isWounded() && !tag["CannotRecover"].toBool() && !isRemoved();
 }
 
 General::Gender Player::getGender() const
@@ -213,8 +218,7 @@ bool Player::canShowGeneral(const QString &flags) const
 
 bool Player::isAdjacentTo(const Player *another) const
 {
-    return getNextAlive() == another
-        || another->getNextAlive() == this;
+    return this != another && (getNextAlive() == another || another->getNextAlive() == this);
 }
 
 bool Player::isAlive() const
@@ -354,8 +358,11 @@ void Player::setGeneral(const General *new_general)
     if (this->general != new_general) {
         this->general = new_general;
 
-        if (new_general && kingdom.isEmpty())
-            setKingdom(new_general->getKingdom());
+        if (new_general && kingdom.isEmpty()) {
+            if (new_general->getKingdom() != "careerist")
+                setKingdom(new_general->getKingdom());
+
+        }
 
         emit general_changed();
     }
@@ -381,6 +388,11 @@ void Player::setGeneral2Name(const QString &general_name)
     const General *new_general = Sanguosha->getGeneral(general_name);
     if (general2 != new_general) {
         general2 = new_general;
+
+        if (new_general && kingdom.isEmpty()) {
+            if (general && general->getKingdom() == "careerist" && !new_general->isDoubleKingdoms())
+                setKingdom(new_general->getKingdom());
+        }
 
         emit general2_changed();
     }
@@ -429,7 +441,7 @@ void Player::setRole(const QString &role)
     if (role.isEmpty()) return;
     if (this->role != role) {
         this->role = role;
-        emit role_changed(role);
+        //emit role_changed(role);
         if (role == "careerist")
             emit kingdom_changed("careerist");
         else
@@ -491,13 +503,29 @@ bool Player::hasSkill(const QString &skill_name, bool include_lose) const
             return hasSkill(main_skill);
     }
 
-    if (!include_lose && !hasEquipSkill(skill_name) && !getAcquiredSkills().contains(skill_name) && ownSkill(skill_name) && !canShowGeneral(inHeadSkills(skill_name) ? "h" : "d"))
-        return false;
-    if (getMark("JieyueCommand4") > 0 && !hasEquipSkill(skill_name) && skill->getFrequency() != Skill::Compulsory)
-        return false;
-    QStringList InvalidSkill = property("invalid_skill_has").toString().split("+");
-    if (InvalidSkill.contains(skill_name))
-        return false;
+    if (skill_name != "companion" && skill_name != "halfmaxhp" && skill_name != "firstshow" && skill_name != "careerman"
+            && skill_name != "showhead" && skill_name != "showdeputy") {
+
+        if (!include_lose && !hasEquipSkill(skill_name) && !skill->isAttachedLordSkill()) {
+            if (!getAcquiredSkills().contains(skill_name) && ownSkill(skill_name)) {
+                if (inHeadSkills(skill_name) && !canShowGeneral("h")) return false;
+                if (inDeputySkills(skill_name) && !canShowGeneral("d")) return false;
+
+            }
+
+            if (!Sanguosha->correctSkillValidity(this, skill)) return false;
+
+            if (skill->getFrequency() != Skill::Compulsory && skill->getFrequency() != Skill::Wake) {
+                if (getMark("skill_invalidity") > 0) return false;
+                if (getMark("skill_invalidity_head") > 0 && head_skills.value(skill_name, false)) return false;
+                if (getMark("skill_invalidity_deputy") > 0 && deputy_skills.value(skill_name, false)) return false;
+            }
+        }
+
+        QStringList InvalidSkill = property("invalid_skill_has").toString().split("+");
+        if (InvalidSkill.contains(skill_name))
+            return false;
+    }
 
     if (Sanguosha->ViewHas(this, skill_name, "skill")) return true;
 
@@ -542,7 +570,20 @@ bool Player::hasLordSkill(const QString &skill_name, bool include_lose) const
 {
     const Skill *skill = Sanguosha->getSkill(skill_name);
 
-    return skill && skill->isLordSkill() && isLord() && hasSkill(skill_name, include_lose);
+    return skill && skill->isLordSkill() && hasSkill(skill_name, include_lose);
+}
+
+bool Player::enjoyingSkill(const QString &skill_name, bool include_self, bool friend_only) const
+{
+    QList<const Player *> sib = getAliveSiblings();
+    if (include_self)
+        sib << this;
+    foreach (const Player *p, sib) {
+        if (p->hasShownSkill(skill_name) && (!friend_only || isFriendWith(p)))
+            return true;
+    }
+
+    return false;
 }
 
 void Player::acquireSkill(const QString &skill_name, bool head)
@@ -620,16 +661,13 @@ void Player::setEquip(WrappedCard *equip)
 {
     const EquipCard *card = qobject_cast<const EquipCard *>(equip->getRealCard());
     Q_ASSERT(card != NULL);
-    if (card->isKindOf("SixDragons")) {
-        defensive_horse = offensive_horse = equip;
-        return;
-    }
     switch (card->location()) {
         case EquipCard::WeaponLocation: weapon = equip; break;
         case EquipCard::ArmorLocation: armor = equip; break;
         case EquipCard::DefensiveHorseLocation: defensive_horse = equip; break;
         case EquipCard::OffensiveHorseLocation: offensive_horse = equip; break;
         case EquipCard::TreasureLocation: treasure = equip; break;
+        case EquipCard::SpecialHorseLocation: special_horse = equip; break;
     }
 }
 
@@ -637,29 +675,26 @@ void Player::removeEquip(WrappedCard *equip)
 {
     const EquipCard *card = qobject_cast<const EquipCard *>(Sanguosha->getEngineCard(equip->getId()));
     Q_ASSERT(card != NULL);
-    if (card->isKindOf("SixDragons")) {
-        if (defensive_horse == equip) defensive_horse = NULL;
-        if (offensive_horse == equip) offensive_horse = NULL;
-        return;
-    }
     switch (card->location()) {
         case EquipCard::WeaponLocation: weapon = NULL; break;
         case EquipCard::ArmorLocation: armor = NULL; break;
         case EquipCard::DefensiveHorseLocation: defensive_horse = NULL; break;
         case EquipCard::OffensiveHorseLocation: offensive_horse = NULL; break;
         case EquipCard::TreasureLocation: treasure = NULL; break;
+        case EquipCard::SpecialHorseLocation: special_horse = NULL; break;
     }
 }
 
 bool Player::hasEquip(const Card *card) const
 {
     Q_ASSERT(card != NULL);
-    int weapon_id = -1, armor_id = -1, def_id = -1, off_id = -1, tr_id = -1;
+    int weapon_id = -1, armor_id = -1, def_id = -1, off_id = -1, tr_id = -1, sp_id = -1;
     if (weapon) weapon_id = weapon->getEffectiveId();
     if (armor) armor_id = armor->getEffectiveId();
     if (defensive_horse) def_id = defensive_horse->getEffectiveId();
     if (offensive_horse) off_id = offensive_horse->getEffectiveId();
     if (treasure) tr_id = treasure->getEffectiveId();
+    if (special_horse) sp_id = special_horse->getEffectiveId();
     QList<int> ids;
     if (card->isVirtualCard())
         ids << card->getSubcards();
@@ -667,7 +702,7 @@ bool Player::hasEquip(const Card *card) const
         ids << card->getId();
     if (ids.isEmpty()) return false;
     foreach (int id, ids) {
-        if (id != weapon_id && id != armor_id && id != def_id && id != off_id && id != tr_id)
+        if (id != weapon_id && id != armor_id && id != def_id && id != off_id && id != tr_id && id != sp_id)
             return false;
     }
     return true;
@@ -675,7 +710,34 @@ bool Player::hasEquip(const Card *card) const
 
 bool Player::hasEquip() const
 {
-    return weapon != NULL || armor != NULL || defensive_horse != NULL || offensive_horse != NULL || treasure != NULL;
+    return weapon != NULL || armor != NULL || defensive_horse != NULL || offensive_horse != NULL || treasure != NULL || special_horse != NULL;
+}
+
+bool Player::hasSameEquipKind(const Card *card) const
+{
+    if (card->getTypeId() != Card::TypeEquip) return false;
+    const EquipCard *equip = qobject_cast<const EquipCard *>(card->getRealCard());
+    int equip_index = static_cast<int>(equip->location());
+    return getEquip(equip_index) != NULL;
+}
+
+bool Player::canSetEquip(const Card *card) const
+{
+    if (card->getTypeId() != Card::TypeEquip) return false;
+    const EquipCard *equip = qobject_cast<const EquipCard *>(card->getRealCard());
+    int equip_index = static_cast<int>(equip->location());
+    return canSetEquip(equip_index);
+}
+
+bool Player::canSetEquip(int index) const
+{
+    EquipCard::Location location = (EquipCard::Location) index;
+    if ((location == EquipCard::DefensiveHorseLocation || location == EquipCard::OffensiveHorseLocation) &&
+            getEquip((int)EquipCard::SpecialHorseLocation) != NULL) {
+        return false;
+    }
+
+    return getEquip(index) == NULL;
 }
 
 WrappedCard *Player::getWeapon() const
@@ -703,6 +765,11 @@ WrappedCard *Player::getTreasure() const
     return treasure;
 }
 
+WrappedCard *Player::getSpecialHorse() const
+{
+    return special_horse;
+}
+
 QList<const Card *> Player::getEquips() const
 {
     QList<const Card *> equips;
@@ -712,10 +779,12 @@ QList<const Card *> Player::getEquips() const
         equips << armor;
     if (defensive_horse)
         equips << defensive_horse;
-    if (offensive_horse && offensive_horse != defensive_horse)
+    if (offensive_horse)
         equips << offensive_horse;
     if (treasure)
         equips << treasure;
+    if (special_horse)
+        equips << special_horse;
 
     return equips;
 }
@@ -729,6 +798,7 @@ const EquipCard *Player::getEquip(int index) const
         case 2: equip = defensive_horse; break;
         case 3: equip = offensive_horse; break;
         case 4: equip = treasure; break;
+        case 5: equip = special_horse; break;
         default:
             return NULL;
     }
@@ -763,9 +833,19 @@ bool Player::hasArmorEffect(const QString &armor_name) const
     return false;
 }
 
+bool Player::ingoreArmor(const Player *to) const
+{
+    QStringList list = property("IngoreArmor").toString().split("+");
+    return list.contains(to->objectName()) || list.contains("_ALL_PLAYERS");
+}
+
 bool Player::hasTreasure(const QString &treasure_name) const
 {
-    if (!treasure || getMark("Equips_Nullified_to_Yourself") > 0) return false;
+    if (getMark("Equips_Nullified_to_Yourself") > 0) return false;
+
+    if (Sanguosha->ViewHas(this, treasure_name, "treasure")) return true;
+
+    if (!treasure) return false;
     if (treasure->objectName() == treasure_name || treasure->isKindOf(treasure_name.toStdString().c_str())) return true;
     const Card *real_treasure = Sanguosha->getEngineCard(treasure->getEffectiveId());
     return real_treasure->objectName() == treasure_name || real_treasure->isKindOf(treasure_name.toStdString().c_str());
@@ -808,6 +888,17 @@ void Player::setFaceUp(bool face_up)
     }
 }
 
+int Player::getMaxCards() const
+{
+    int origin = Sanguosha->correctMaxCards(this, true);
+    if (origin < 0)
+        origin = qMax(getHp(), 0);
+
+    origin += Sanguosha->correctMaxCards(this, false);
+
+    return qMax(origin, 0);
+}
+
 QString Player::getKingdom() const
 {
     if (kingdom.isEmpty() && general)
@@ -820,9 +911,48 @@ void Player::setKingdom(const QString &kingdom)
 {
     if (this->kingdom != kingdom) {
         this->kingdom = kingdom;
-        if (role == "careerist") return;
+        //if (role == "careerist") return;
         emit kingdom_changed(kingdom);
     }
+}
+
+QString Player::getSeemingKingdom() const
+{
+    if (!hasShownOneGeneral()) return QString();
+    if (getRole() == "careerist") return "careerist";
+    if (getRole().startsWith("careerist_")) return getRole();
+    return getKingdom();
+}
+
+int Player::getPlayerNumWithKingdom(bool include_dead) const
+{
+    int num = 0;
+    QList<const Player *> siblings = getSiblings();
+    siblings << this;
+    foreach (const Player *p, siblings) {
+        if (!p->isAlive() && !include_dead) continue;
+        if (isFriendWith(p))
+            num++;
+    }
+    return num;
+}
+
+bool Player::isBigKingdomPlayer() const
+{
+    if (hasShownOneGeneral() && hasTreasure("JadeSeal")) return true;
+    int num = getPlayerNumWithKingdom();
+    if (num < 2) return false;
+    QList<const Player *> siblings = getAliveSiblings();
+
+    foreach (const Player *p, siblings) {
+        if (p->hasShownOneGeneral() && p->hasTreasure("JadeSeal")) return isFriendWith(p);
+    }
+
+    foreach (const Player *p, siblings) {
+        if (p->hasShownOneGeneral() && p->getPlayerNumWithKingdom() > num) return false;
+    }
+
+    return true;
 }
 
 bool Player::isKongcheng() const
@@ -847,45 +977,26 @@ bool Player::canDiscard(const Player *to, const QString &flags) const
     static QChar equip_flag('e');
     static QChar judging_flag('j');
 
-    QList<int> card_ids;
-    if (to->hasEquip())
-        foreach (const Card *card, to->getEquips())
-            card_ids << card->getEffectiveId();
-    QList<int> card_ids_copy = card_ids;
-    foreach (int card_id, card_ids)
-        if (!canDiscard(to, card_id))
-            card_ids_copy.removeOne(card_id);
 
-    bool hand = true;
-    bool judge = true;
-    bool equip = true;
-
-    if (flags.contains(handcard_flag) && (Sanguosha->isCardFixed(this, to, "h", Card::MethodDiscard) || to->isKongcheng()))
-        hand = false;
-
-    if (flags.contains(judging_flag) && (Sanguosha->isCardFixed(this, to, "j", Card::MethodDiscard) || to->getJudgingArea().isEmpty()))
-        judge = false;
-
-    if (flags.contains(equip_flag) && (Sanguosha->isCardFixed(this, to, "e", Card::MethodDiscard) || card_ids_copy.isEmpty()))
-        equip = false;
-
-    if (flags.contains(handcard_flag))
-        if (hand)
-            return true;
-        else if (((flags.contains(judging_flag) && judge) || (flags.contains(equip_flag) && equip)))
-            return true;
-
-    if (flags.contains(judging_flag))
-        if (judge)
-            return true;
-        else if (((flags.contains(handcard_flag) && hand) || (flags.contains(equip_flag) && equip)))
-            return true;
-
-    if (flags.contains(equip_flag))
-        if (equip)
-            return true;
-        else if (((flags.contains(judging_flag) && judge) || (flags.contains(handcard_flag) && hand)))
-            return true;
+    if (flags.contains(handcard_flag) && !Sanguosha->isCardFixed(this, to, "h", Card::MethodDiscard) && !to->isKongcheng()) {
+        if (this != to) return true;
+        foreach (const Card *card, to->getHandcards()) {
+            if (canDiscard(to, card->getEffectiveId()))
+                return true;
+        }
+    }
+    if (flags.contains(equip_flag) && !Sanguosha->isCardFixed(this, to, "e", Card::MethodDiscard) && to->hasEquip()) {
+        foreach (const Card *card, to->getEquips()) {
+            if (canDiscard(to, card->getEffectiveId()))
+                return true;
+        }
+    }
+    if (flags.contains(judging_flag) && !Sanguosha->isCardFixed(this, to, "j", Card::MethodDiscard) && !to->getJudgingArea().isEmpty()) {
+        foreach (const Card *card, to->getJudgingArea()) {
+            if (canDiscard(to, card->getEffectiveId()))
+                return true;
+        }
+    }
 
     return false;
 }
@@ -916,6 +1027,8 @@ bool Player::canDiscard(const Player *to, int card_id) const
         else if (to->getDefensiveHorse() && to->getDefensiveHorse()->getEffectiveId() == card_id && Sanguosha->isCardFixed(this, to, "d", Card::MethodDiscard))
             return false;
         else if (to->getTreasure() && to->getTreasure()->getEffectiveId() == card_id && Sanguosha->isCardFixed(this, to, "t", Card::MethodDiscard))
+            return false;
+        else if (to->getSpecialHorse() && to->getSpecialHorse()->getEffectiveId() == card_id && Sanguosha->isCardFixed(this, to, "s", Card::MethodDiscard))
             return false;
     }
     return true;
@@ -993,13 +1106,20 @@ bool Player::canGetCard(const Player *to, int card_id) const
             return false;
         else if (to->getTreasure() && to->getTreasure()->getEffectiveId() == card_id && Sanguosha->isCardFixed(this, to, "t", Card::MethodGet))
             return false;
+        else if (to->getSpecialHorse() && to->getSpecialHorse()->getEffectiveId() == card_id && Sanguosha->isCardFixed(this, to, "s", Card::MethodGet))
+            return false;
     }
     return true;
 }
 
+bool Player::canPindianTo(const Player *to) const
+{
+    return this != to && !isKongcheng() && !to->isKongcheng();
+}
+
 bool Player::canTransform() const
 {
-    return getGeneral2() && hasShownGeneral2();
+    return alive && getGeneral2();
 }
 
 void Player::addDelayedTrick(const Card *trick)
@@ -1044,17 +1164,10 @@ bool Player::canBeChainedBy(const Player *_source) const
     if (isChained()) {
         return true;
     } else {
-        if (hasArmorEffect("IronArmor")) {
-            QStringList big_kingdoms = source->getBigKingdoms("IronArmor", MaxCardsType::Normal);
-            if (!big_kingdoms.isEmpty()) {
-                QString kingdom;
-                if (!hasShownOneGeneral())
-                    return false;
-                if (getRole() == "careerist")
-                    kingdom = objectName();
-                else
-                    kingdom = getKingdom();
-                if (!big_kingdoms.contains(kingdom))
+        if (hasArmorEffect("IronArmor") && !isBigKingdomPlayer()) {
+            QList<const Player *> siblings = getAliveSiblings();
+            foreach (const Player *p, siblings) {
+                if (p->isBigKingdomPlayer())
                     return false;
             }
         }
@@ -1111,6 +1224,81 @@ int Player::getMark(const QString &mark) const
     return marks.value(mark, 0);
 }
 
+QStringList Player::getMarkNames() const
+{
+    return marks.keys();
+}
+
+void Player::addIntMark(const QString &mark, int value)
+{
+    QList<int> int_mark = int_marks.value(mark, QList<int>());
+    int_mark.append(value);
+    setIntMark(mark, int_mark);
+}
+
+bool Player::removeIntMark(const QString &mark, int value)
+{
+    QList<int> int_mark = int_marks.value(mark, QList<int>());
+    if (int_mark.removeOne(value)) {
+        setIntMark(mark, int_mark);
+        return true;
+    }
+    return false;
+}
+
+void Player::setIntMark(const QString &mark, QList<int> value)
+{
+    if (value.isEmpty())
+        int_marks.remove(mark);
+    else
+        int_marks[mark] = value;
+}
+
+QList<int> Player::getIntMark(const QString &mark) const
+{
+    return int_marks.value(mark, QList<int>());
+}
+
+QStringList Player::getIntMarkNames() const
+{
+    return int_marks.keys();
+}
+
+void Player::addStringMark(const QString &mark, QString value)
+{
+    QStringList string_mark = string_marks.value(mark, QStringList());
+    string_mark.append(value);
+    setStringMark(mark, string_mark);
+}
+
+bool Player::removeStringMark(const QString &mark, QString value)
+{
+    QStringList string_mark = string_marks.value(mark, QStringList());
+    if (string_mark.removeOne(value)) {
+        setStringMark(mark, string_mark);
+        return true;
+    }
+    return false;
+}
+
+void Player::setStringMark(const QString &mark, QStringList value)
+{
+    if (value.isEmpty())
+        string_marks.remove(mark);
+    else
+        string_marks[mark] = value;
+}
+
+QStringList Player::getStringMark(const QString &mark) const
+{
+    return string_marks.value(mark, QStringList());
+}
+
+QStringList Player::getStringMarkNames() const
+{
+    return string_marks.keys();
+}
+
 bool Player::canSlash(const Player *other, const Card *slash, bool distance_limit,
     int rangefix, const QList<const Player *> &others) const
 {
@@ -1128,7 +1316,7 @@ bool Player::canSlash(const Player *other, const Card *slash, bool distance_limi
         return false;
 
     if (distance_limit)
-        return distance <= getAttackRange() + Sanguosha->correctCardTarget(TargetModSkill::DistanceLimit, this, slash == NULL ? newslash : slash);
+        return distance <= getAttackRange() + Sanguosha->correctCardTarget(TargetModSkill::DistanceLimit, this, slash == NULL ? newslash : slash, other);
     else
         return true;
 }
@@ -1145,8 +1333,9 @@ int Player::getCardCount(bool include_equip) const
         if (weapon != NULL) count++;
         if (armor != NULL) count++;
         if (defensive_horse != NULL) count++;
-        if (offensive_horse != NULL && offensive_horse != defensive_horse) count++;
+        if (offensive_horse != NULL) count++;
         if (treasure != NULL) count++;
+        if (special_horse != NULL) count++;
     }
     return count;
 }
@@ -1154,6 +1343,11 @@ int Player::getCardCount(bool include_equip) const
 QList<int> Player::getPile(const QString &pile_name) const
 {
     return piles[pile_name];
+}
+
+QStringList Player::getGeneralPile(const QString &pile_name) const
+{
+    return general_piles[pile_name];
 }
 
 QStringList Player::getPileNames() const
@@ -1442,7 +1636,7 @@ QString Player::getHeadSkillDescription() const
     const QList<QString> skills = head_skills.keys() + head_acquired_skills.toList();
     foreach (const QString &skillname, skills) {
         const Skill *skill = Sanguosha->getSkill(skillname);
-        if (!skill->isVisible()) continue;
+        if (!skill->isVisible() || skill->isEquipskill() || skill->isAttachedLordSkill()) continue;
         QString skill_name = Sanguosha->translate(skillname);
         QString desc = skill->getDescription();
         desc.replace("\n", "<br/>");
@@ -1457,7 +1651,7 @@ QString Player::getDeputySkillDescription() const
     const QList<QString> skills = deputy_skills.keys() + deputy_acquired_skills.toList();
     foreach (const QString &skillname, skills) {
         const Skill *skill = Sanguosha->getSkill(skillname);
-        if (!skill->isVisible()) continue;
+        if (!skill->isVisible() || skill->isEquipskill() || skill->isAttachedLordSkill()) continue;
         QString skill_name = Sanguosha->translate(skillname);
         QString desc = skill->getDescription();
         desc.replace("\n", "<br/>");
@@ -1526,11 +1720,8 @@ void Player::clearCardLimitation(bool single_turn)
 
 bool Player::isCardLimited(const Card *card, Card::HandlingMethod method, bool isHandcard) const
 {
-    if (method == Card::MethodNone)
-        return false;
-    if ((method == Card::MethodUse || method == Card::MethodResponse)
-        && getMark("BattleRoyalPeachMode") > 0 && card->isKindOf("Peach") && !card->isVirtualCard())
-        return true;
+    if (method == Card::MethodNone) return false;
+
     if (card->getTypeId() == Card::TypeSkill && method == card->getHandlingMethod()) {
         foreach (int card_id, card->getSubcards()) {
             const Card *c = Sanguosha->getCard(card_id);
@@ -1552,7 +1743,11 @@ bool Player::isCardLimited(const Card *card, Card::HandlingMethod method, bool i
         }
     }
 
-    return removed;
+    if ((method == Card::MethodUse || method == Card::MethodResponse)
+        && getMark("GlobalBattleRoyalMode") > 0 && card->isKindOf("Peach") && !card->isVirtualCard())
+        return true;
+
+    return (method == Card::MethodUse && removed);
 }
 
 void Player::addQinggangTag(const Card *card)
@@ -1593,7 +1788,10 @@ void Player::copyFrom(Player *p)
     Player *a = p;
 
     b->marks = QMap<QString, int>(a->marks);
+    b->int_marks = QMap<QString, QList<int>>(a->int_marks);
+    b->string_marks = QMap<QString, QStringList>(a->string_marks);
     b->piles = QMap<QString, QList<int> >(a->piles);
+    b->general_piles = QMap<QString, QStringList>(a->general_piles);
     b->head_acquired_skills = QSet<QString>(a->head_acquired_skills);
     b->deputy_acquired_skills = QSet<QString>(a->deputy_acquired_skills);
     b->flags = QSet<QString>(a->flags);
@@ -1613,6 +1811,7 @@ void Player::copyFrom(Player *p)
     b->defensive_horse = a->defensive_horse;
     b->offensive_horse = a->offensive_horse;
     b->treasure = a->treasure;
+    b->special_horse = a->special_horse;
     b->face_up = a->face_up;
     b->chained = a->chained;
     b->judging_area = QList<int>(a->judging_area);
@@ -1647,13 +1846,15 @@ bool Player::hasShownSkill(const Skill *skill) const
     if (skill == NULL)
         return false;
 
+    if (!hasSkill(skill)) return false;
+
     QStringList InvalidSkill = property("invalid_skill_shown").toString().split("+");
     if (InvalidSkill.contains(skill->objectName())) return false;
 
     if (head_acquired_skills.contains(skill->objectName()) || deputy_acquired_skills.contains(skill->objectName()))
         return true;
 
-    if (skill->inherits("ArmorSkill") || skill->inherits("WeaponSkill") || skill->inherits("TreasureSkill"))
+    if (skill->isEquipskill())
         return true;
 
     if (skill->inherits("TriggerSkill")) {
@@ -1775,6 +1976,33 @@ bool Player::inDeputySkills(const Skill *skill) const
         return false;
 
     return inDeputySkills(skill->objectName());
+}
+
+bool Player::cheakSkillLocation(const QString &skill_name, bool is_head) const
+{
+    const Skill *skill = Sanguosha->getSkill(skill_name);
+    if (skill == NULL)
+        return false;
+
+    if (is_head)
+        return inHeadSkills(skill->objectName());
+
+    return inDeputySkills(skill->objectName());
+}
+
+bool Player::cheakSkillLocation(const QString &skill_name, const QVariant &data) const
+{
+    if (!hasShownSkill(skill_name)) return false;
+
+    QStringList show_list = data.toStringList();
+
+    if (show_list.contains("head") && general1_showed && general->ownSkill(skill_name))
+        return true;
+
+    if (show_list.contains("deputy") && general2_showed && general2 && general2->ownSkill(skill_name))
+        return true;
+
+    return false;
 }
 
 const General *Player::getActualGeneral1() const
@@ -1920,20 +2148,39 @@ bool Player::ownSkill(const Skill *skill) const
     return ownSkill(skill->objectName());
 }
 
+bool Player::ownHeadSkill(const QString &skill_name) const
+{
+    return head_skills.contains(skill_name);
+}
+
+bool Player::ownHeadSkill(const Skill *skill) const
+{
+    return ownHeadSkill(skill->objectName());
+}
+
+bool Player::ownDeputySkill(const QString &skill_name) const
+{
+    return deputy_skills.contains(skill_name);
+}
+
+bool Player::ownDeputySkill(const Skill *skill) const
+{
+    return ownDeputySkill(skill->objectName());
+}
+
 bool Player::isFriendWith(const Player *player) const
 {
     Q_ASSERT(player);
-    if (player == NULL)
-        return false;
+    if (player == NULL) return false;
 
-    if (this == player)
-        return true;
+    if (this == player) return true;
 
-    if (!hasShownOneGeneral() || !player->hasShownOneGeneral())
-        return false;
+    if (!hasShownOneGeneral() || !player->hasShownOneGeneral()) return false;
 
-    if (role == "careerist" || player->role == "careerist")
-        return false;
+    if (role == "careerist" || player->role == "careerist") return false;
+
+    if (role.startsWith("careerist"))
+        return role == player->role;
 
     return kingdom == player->kingdom;
 }
@@ -1949,34 +2196,22 @@ bool Player::willBeFriendWith(const Player *player) const
     if (!player->hasShownOneGeneral())
         return false;
     if (!hasShownOneGeneral()) {
-        QString kingdom = getActualGeneral1()->sharedKingdom(getActualGeneral2());
-        if (kingdom.isEmpty())
-            kingdom = getActualGeneral1()->getKingdom();
-        int i = 1;
-        if (player->getRole() == "careerist")
-            return false;
-
+        QString kingdom = getActualGeneral1()->getKingdom();
+        int members = 1;
         const Player *lord = getLord(true);
-        if (lord && lord->isDead())
-            return false;
-
+        if (lord && lord->isDead()) return false;
         const bool allows_majority = qobject_cast<const Room *>(parent())
-            ? Config.value("LordAllowsMajority", true).toBool()
-            : ServerInfo.LordAllowsMajority;
-        const bool exempt_from_limit = lord && (lord == this || allows_majority);
-
-        if (!exempt_from_limit) {
-            foreach (const Player *p, getSiblings()) {
-                if (p->getKingdom() == kingdom) {
-                    if (p->hasShownOneGeneral() && p->getRole() != "careerist")
-                        ++i;
-                }
+            ? Config.value("LordAllowsMajority", true).toBool() : ServerInfo.LordAllowsMajority;
+        const bool exempt = lord && (lord == this || allows_majority);
+        if (!exempt) {
+            foreach (const Player *other, getSiblings()) {
+                if (other->getSeemingKingdom() == kingdom)
+                    ++members;
             }
         }
-
-        if (!exempt_from_limit && i > (parent()->findChildren<const Player *>().length() / 2))
+        if (!exempt && members > (parent()->findChildren<const Player *>().length() / 2))
             return false;
-        else if (kingdom == player->getKingdom())
+        else if (kingdom == player->getSeemingKingdom())
             return true;
     }
     return false;
@@ -2028,12 +2263,16 @@ Player *Player::getNextAlive(int n, bool ignoreRemoved) const
 
 Player *Player::getLastAlive(int n, bool ignoreRemoved) const
 {
-    return getNextAlive(aliveCount(!ignoreRemoved) - n, ignoreRemoved);
+    int index = aliveCount(!ignoreRemoved) - n;
+    if (isRemoved())
+        index++;
+    return getNextAlive(index, ignoreRemoved);
 }
 
 QList<const Player *> Player::getFormation() const
 {
     QList<const Player *> teammates;
+    if (isRemoved()) return teammates;
     teammates << this;
     int n = aliveCount(false);
     int num = n;

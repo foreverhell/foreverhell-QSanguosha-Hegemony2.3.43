@@ -54,6 +54,7 @@ struct DamageStruct
     bool transfer;
     bool by_user;
     QString reason;
+    QStringList flags;
     QString transfer_reason;
     bool prevented;
 
@@ -71,7 +72,7 @@ struct CardEffectStruct
 
     bool multiple; // helper to judge whether the card has multiple targets
     // does not make sense if the card inherits SkillCard
-    bool nullified;
+    bool nullified, disresponsive;
 };
 
 struct SlashEffectStruct
@@ -116,7 +117,9 @@ struct CardUseStruct
     bool m_isOwnerUse;
     bool m_addHistory;
     bool m_isHandcard;
-    QStringList nullified_list;
+    QStringList nullified_list, disresponsive_list;
+
+    int index;
 };
 
 class CardMoveReason
@@ -129,6 +132,8 @@ public:
     // judgement!!! It will not accurately reflect the real reason.
     QString m_skillName; // skill that triggers movement of the cards, such as "longdang", "dimeng"
     QString m_eventName; // additional arg such as "lebusishu" on top of "S_REASON_JUDGE"
+    CardUseStruct m_useStruct;
+
     inline CardMoveReason()
     {
         m_reason = S_REASON_UNKNOWN;
@@ -224,6 +229,7 @@ public:
 struct CardsMoveOneTimeStruct
 {
     QList<int> card_ids;
+    QStringList cards;
     QList<Player::Place> from_places;
     Player::Place to_place;
     CardMoveReason reason;
@@ -322,14 +328,11 @@ struct CardsMoveStruct
     QString from_pile_name, to_pile_name;
     Player *from, *to;
     CardMoveReason reason;
-    bool open = false; // helper to prevent sending card_id to unrelevant clients
-    bool is_open_pile = false;
+    bool open; // helper to prevent sending card_id to unrelevant clients
     bool is_last_handcard;
 
-    Player::Place origin_from_place = Player::PlaceUnknown;
-    Player::Place origin_to_place = Player::PlaceUnknown;
-    Player *origin_from = NULL;
-    Player *origin_to = NULL;
+    Player::Place origin_from_place, origin_to_place;
+    Player *origin_from, *origin_to;
     QString origin_from_pile_name, origin_to_pile_name; //for case of the movement transitted
 
     bool tryParse(const QVariant &arg);
@@ -395,6 +398,7 @@ struct JudgeStruct
     ServerPlayer *who;
     const Card *card;
     QString pattern;
+    QStringList patterns;
     bool good;
     QString reason;
     bool time_consuming;
@@ -476,6 +480,7 @@ struct CardResponseStruct
     bool m_isUse;
     bool m_isHandcard;
     bool m_isRetrial;
+    QVariant m_data;
 };
 
 struct PlayerNumStruct
@@ -578,6 +583,7 @@ enum TriggerEvent
     BeforeGameOverJudge,
     GameOverJudge,
     GameFinished,
+    DeathFinished,
 
     SlashEffected,
     SlashProceed,
@@ -588,13 +594,20 @@ enum TriggerEvent
 
     CardAsked,
     CardResponded,
-    BeforeCardsMove, // sometimes we need to record cards before the move
+
+    ConfirmMoveCards,
+    BeforeCardsMove,
+    PreCardsMoveOneTime,
     CardsMoveOneTime,
 
+    PlayCard,
+
     PreCardUsed,
+    TargetSelected,
     CardUsed,
     TargetChoosing, //distinguish "choose target" and "confirm target"
     TargetConfirming,
+    TargetRecord,
     TargetChosen,
     TargetConfirmed,
     CardEffect,
@@ -612,12 +625,18 @@ enum TriggerEvent
     TurnBroken, // For the skill 'DanShou'. Do not use it to trigger events
 
     GeneralShown, // For Official Hegemony mode
+    GeneralShowed, // For Official Hegemony mode
     GeneralHidden, // For Official Hegemony mode
     GeneralRemoved, // For Official Hegemony mode
 
+    GeneralTransforming, // For Official Hegemony mode
+    GeneralTransformed,
+
+    CommandVerifying,
+
     DFDebut, // for Dragon Phoenix Debut
 
-    GeneralShownFinished, // After the enclosing resolution and its card cleanup.
+    VHDebut, // for VH Skill Debut
 
     NumOfEvents
 };

@@ -41,13 +41,14 @@ void Slash::setNature(DamageStruct::Nature nature)
 bool Slash::IsAvailable(const Player *player, const Card *slash, bool considerSpecificAssignee)
 {
     Slash *newslash = new Slash(Card::NoSuit, 0);
-    newslash->setFlags("Global_SlashAvailabilityChecker");
+    newslash->setFlags("Global_AvailabilityChecker");
     newslash->deleteLater();
 #define THIS_SLASH (slash == NULL ? newslash : slash)
     if (player->isCardLimited(THIS_SLASH, Card::MethodUse))
         return false;
 
-    if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY) {
+    if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY
+            || Sanguosha->getCurrentCardUsePattern() == "@@rende_basic") {
         QList<int> ids;
         if (slash) {
             if (slash->isVirtualCard()) {
@@ -61,13 +62,15 @@ bool Slash::IsAvailable(const Player *player, const Card *slash, bool considerSp
         if ((!has_weapon && player->hasWeapon("Crossbow")) || player->canSlashWithoutCrossbow(THIS_SLASH))
             return true;
 
+        int used = player->getSlashCount();
+        int valid = 1 + Sanguosha->correctCardTarget(TargetModSkill::Residue, player, THIS_SLASH, NULL);
+        if (used < valid) return true;
+
         if (considerSpecificAssignee) {
-            QStringList assignee_list = player->property("extra_slash_specific_assignee").toString().split("+");
-            if (!assignee_list.isEmpty()) {
-                foreach (const Player *p, player->getAliveSiblings()) {
-                    if (assignee_list.contains(p->objectName()) && player->canSlash(p, THIS_SLASH))
-                        return true;
-                }
+            QList<const Player *> all_players = player->getAliveSiblings();
+            foreach (const Player *p, all_players) {
+                if (used < 1 + Sanguosha->correctCardTarget(TargetModSkill::Residue, player, THIS_SLASH, p))
+                    return true;
             }
         }
         return false;
@@ -83,8 +86,7 @@ bool Slash::IsSpecificAssignee(const Player *player, const Player *from, const C
         return true;
     else if (from->getPhase() == Player::Play && Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY
         && !Slash::IsAvailable(from, slash, false)) {
-        QStringList assignee_list = from->property("extra_slash_specific_assignee").toString().split("+");
-        if (assignee_list.contains(player->objectName())) return true;
+        return from->getSlashCount() < 1 + Sanguosha->correctCardTarget(TargetModSkill::Residue, from, slash, player);
     }
     return false;
 }
@@ -128,6 +130,10 @@ void Slash::onUse(Room *room, const CardUseStruct &card_use) const
             player->setFlags("-Global_MoreSlashInOneTurn");
             room->sendCompulsoryTriggerLog(player, "paoxiao");
             room->broadcastSkillInvoke("paoxiao", player);
+        } else if (player->hasShownSkill("paoxiao_xh")) {
+            player->setFlags("-Global_MoreSlashInOneTurn");
+            room->sendCompulsoryTriggerLog(player, "paoxiao_xh");
+            room->broadcastSkillInvoke("paoxiao_xh", player);
         } else if (player->hasWeapon("Crossbow")) {
             player->setFlags("-Global_MoreSlashInOneTurn");
             room->sendCompulsoryTriggerLog(player, "Crossbow");
@@ -163,7 +169,14 @@ void Slash::onEffect(const CardEffectStruct &card_effect) const
     effect.nullified = card_effect.nullified;
 
     QVariantList jink_list = effect.from->tag["Jink_" + toString()].toList();
-    effect.jink_num = jink_list.takeFirst().toInt();
+
+    int x = jink_list.takeFirst().toInt();
+
+    if (card_effect.disresponsive)
+        x = 0;
+
+    effect.jink_num = x;
+
     if (jink_list.isEmpty())
         effect.from->tag.remove("Jink_" + toString());
     else
@@ -172,10 +185,9 @@ void Slash::onEffect(const CardEffectStruct &card_effect) const
     effect.from->getRoom()->slashEffect(effect);
 }
 
-bool Slash::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const
+bool Slash::targetRated(const Player *to_select, const Player *Self) const
 {
-    int slash_targets = 1 + Sanguosha->correctCardTarget(TargetModSkill::ExtraTarget, Self, this);
-    bool distance_limit = ((1 + Sanguosha->correctCardTarget(TargetModSkill::DistanceLimit, Self, this)) < 500);
+    bool distance_limit = ((1 + Sanguosha->correctCardTarget(TargetModSkill::DistanceLimit, Self, this, to_select)) < 500);
     if (Self->hasFlag("slashNoDistanceLimit"))
         distance_limit = false;
 
@@ -186,33 +198,29 @@ bool Slash::targetFilter(const QList<const Player *> &targets, const Player *to_
     }
 
     if (Self->getOffensiveHorse() && subcards.contains(Self->getOffensiveHorse()->getId()))
-        ++rangefix;
+        rangefix += 1;
 
-    bool has_specific_assignee = false;
-    foreach (const Player *p, Self->getAliveSiblings()) {
-        if (Slash::IsSpecificAssignee(p, Self, this)) {
-            has_specific_assignee = true;
-            break;
-        }
-    }
+    if (Self->getSpecialHorse() && subcards.contains(Self->getSpecialHorse()->getId()))
+        rangefix += 1;
 
-    if (has_specific_assignee) {
-        if (targets.isEmpty())
-            return Slash::IsSpecificAssignee(to_select, Self, this) && Self->canSlash(to_select, this, distance_limit, rangefix);
-        else {
-            if (Self->hasFlag("slashDisableExtraTarget")) return false;
-            bool canSelect = false;
-            foreach (const Player *p, targets) {
-                if (Slash::IsSpecificAssignee(p, Self, this)) {
-                    canSelect = true;
-                    break;
-                }
+    return Self->canSlash(to_select, this, distance_limit, rangefix);
+}
+
+bool Slash::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const
+{
+    int slash_targets = 1 + Sanguosha->correctCardTarget(TargetModSkill::ExtraTarget, Self, this, to_select);
+
+    if (!targetRated(to_select, Self)) return false;
+    if (targets.isEmpty()) {
+        QList<const Player *> all_players = Self->getSiblings();
+        all_players.append(Self);
+        foreach (const Player *p, all_players) {
+            if (Slash::IsSpecificAssignee(p, Self, this)) {
+                return Slash::IsSpecificAssignee(to_select, Self, this);
             }
-            if (!canSelect) return false;
         }
     }
 
-    if (!Self->canSlash(to_select, this, distance_limit, rangefix, targets)) return false;
     return targets.length() < slash_targets;
 }
 
@@ -244,10 +252,11 @@ FireSlash::FireSlash(Suit suit, int number)
     setObjectName("fire_slash");
 }
 
-Jink::Jink(Suit suit, int number) : BasicCard(suit, number)
+Jink::Jink(Suit suit, int number, bool is_transferable) : BasicCard(suit, number)
 {
     setObjectName("jink");
     target_fixed = true;
+    transferable = is_transferable;
 }
 
 QString Jink::getSubtype() const
@@ -270,6 +279,11 @@ Peach::Peach(Suit suit, int number, bool is_transferable) : BasicCard(suit, numb
 QString Peach::getSubtype() const
 {
     return "recover_card";
+}
+
+bool Peach::targetRated(const Player *to_select, const Player *) const
+{
+    return !hasFlag("UsedBySecondWay") && to_select->isWounded();
 }
 
 void Peach::onUse(Room *room, const CardUseStruct &card_use) const
@@ -310,15 +324,21 @@ QString Analeptic::getSubtype() const
     return "buff_card";
 }
 
+bool Analeptic::targetRated(const Player *, const Player *) const
+{
+    return !hasFlag("UsedBySecondWay");
+}
+
 bool Analeptic::IsAvailable(const Player *player, const Card *analeptic)
 {
     Analeptic *newanal = new Analeptic(Card::NoSuit, 0);
+    newanal->setFlags("Global_AvailabilityChecker");
     newanal->deleteLater();
 #define THIS_ANAL (analeptic == NULL ? newanal : analeptic)
     if (player->isCardLimited(THIS_ANAL, Card::MethodUse) || player->isProhibited(player, THIS_ANAL))
         return false;
 
-    return player->usedTimes("Analeptic") <= Sanguosha->correctCardTarget(TargetModSkill::Residue, player, THIS_ANAL);
+    return player->getMark("AnalepticUsedTimes") <= Sanguosha->correctCardTarget(TargetModSkill::Residue, player, THIS_ANAL, player);
 #undef THIS_ANAL
 }
 
@@ -340,7 +360,7 @@ void Analeptic::onEffect(const CardEffectStruct &effect) const
 {
     Room *room = effect.to->getRoom();
 
-    if (effect.to->hasFlag("Global_Dying") && Sanguosha->getCurrentCardUseReason() != CardUseStruct::CARD_USE_REASON_PLAY) {
+    if (hasFlag("UsedBySecondWay")) {
         // recover hp
         RecoverStruct recover;
         recover.card = this;
@@ -349,57 +369,6 @@ void Analeptic::onEffect(const CardEffectStruct &effect) const
     } else {
         room->addPlayerMark(effect.to, "drank");
     }
-}
-
-QStringList Analeptic::checkTargetModSkillShow(const CardUseStruct &use) const
-{
-    if (use.card == NULL)
-        return QStringList();
-
-    if (use.from->usedTimes(getClassName()) >= 2) {
-        const ServerPlayer *from = use.from;
-        QList<const Skill *> skills = from->getSkillList(false, false);
-        QList<const TargetModSkill *> tarmods;
-
-        foreach (const Skill *skill, skills) {
-            if (from->hasSkill(skill) && skill->inherits("TargetModSkill")) {
-                const TargetModSkill *tarmod = qobject_cast<const TargetModSkill *>(skill);
-                tarmods << tarmod;
-            }
-        }
-
-        if (tarmods.isEmpty())
-            return QStringList();
-
-        int n = use.from->usedTimes(getClassName()) - 1;
-        QList<const TargetModSkill *> tarmods_copy = tarmods;
-
-        foreach (const TargetModSkill *tarmod, tarmods_copy) {
-            if (tarmod->getResidueNum(from, use.card) == 0) {
-                tarmods.removeOne(tarmod);
-                continue;
-            }
-
-            const Skill *main_skill = Sanguosha->getMainSkill(tarmod->objectName());
-            if (from->hasShownSkill(main_skill)) {
-                tarmods.removeOne(tarmod);
-                n -= tarmod->getResidueNum(from, use.card);
-            }
-        }
-
-        if (tarmods.isEmpty() || n <= 0)
-            return QStringList();
-
-        tarmods_copy = tarmods;
-
-        QStringList shows;
-        foreach (const TargetModSkill *tarmod, tarmods_copy) {
-            const Skill *main_skill = Sanguosha->getMainSkill(tarmod->objectName());
-            shows << main_skill->objectName();
-        }
-        return shows;
-    }
-    return QStringList();
 }
 
 QList<Card *> StandardCardPackage::basicCards()

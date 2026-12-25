@@ -41,6 +41,7 @@ public:
     void removeVisibleCards(const QList<int> &card_ids);
     QTextDocument *getMarkDoc() const;
     void changePile(const QString &name, bool add, QList<int> card_ids);
+    void changeGeneralPile(const QString &pile_name, const QStringList &general_names);
     QString getDeathPixmapPath() const;
     void setHandcardNum(int n);
     virtual QString getGameMode() const;
@@ -53,6 +54,8 @@ public:
     virtual void addKnownHandCard(const Card *card);
     virtual bool isLastHandCard(const Card *card, bool contain = false) const;
     virtual void setMark(const QString &mark, int value);
+    virtual void setIntMark(const QString &mark, QList<int> value);
+    virtual void setStringMark(const QString &mark, const QStringList &value);
 
     virtual QStringList getBigKingdoms(const QString &reason, MaxCardsType::MaxCardsCount type = MaxCardsType::Min) const;
 
@@ -65,11 +68,13 @@ private:
     QTextDocument *mark_doc;
 
 signals:
-    void pile_changed(const QString &name);
+    void pile_changed(const QString &name, bool is_card_pile = true);
+    void tip_changed(const QString &name, const QStringList &value);
     void drank_changed();
     void action_taken();
     //void skill_state_changed(const QString &skill_name);
     void duanchang_invoked();
+    void update_markcard();
     void headSkinIdChanged(const QString &generalName);
     void deputySkinIdChanged(const QString &generalName);
 };

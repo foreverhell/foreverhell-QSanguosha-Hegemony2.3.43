@@ -102,7 +102,6 @@ return {
 	["imperial_order:show_deputy"] = "明置副将",
 	["imperial_order:dis_equip"] = "弃置装备",
 	["imperial_order:cancel"] = "失去体力",
-	["imperial_order:losehp"] = "失去1点体力",
 	["@imperial_order-equip"] = "敕令：选择一张装备牌弃置",
 	
 }
