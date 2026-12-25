@@ -312,6 +312,9 @@ QWidget *ServerDialog::createConversionTab()
     convert_lord = new QCheckBox(tr("Enable Lord Convertion"));
     convert_lord->setChecked(enable_lord);
 
+    lord_allows_majority = new QCheckBox(tr("Living lords exempt their kingdom from the half-player limit"));
+    lord_allows_majority->setChecked(Config.value("LordAllowsMajority", true).toBool());
+
     convert_ds_to_dp = new QCheckBox(tr("Convert DoubleSword to DragonPhoenix"));
     convert_ds_to_dp->setChecked(Config.value("CardConversions").toStringList().contains("DragonPhoenix") || enable_lord);
     convert_ds_to_dp->setDisabled(enable_lord);
@@ -333,6 +336,13 @@ QWidget *ServerDialog::createConversionTab()
 
     QWidget *widget = new QWidget;
     layout->addWidget(convert_lord);
+    layout->addWidget(lord_allows_majority);
+
+    battle_royal_peach = new QComboBox;
+    battle_royal_peach->addItem(tr("Peach as Slash or Jink"), false);
+    battle_royal_peach->addItem(tr("Peach as Analeptic"), true);
+    battle_royal_peach->setCurrentIndex(Config.value("BattleRoyalPeachAsWine", false).toBool() ? 1 : 0);
+    layout->addLayout(HLay(new QLabel(tr("Peach in battle royal")), battle_royal_peach));
     layout->addWidget(convert_ds_to_dp);
     layout->addWidget(convert_jf_to_ps);
     layout->addWidget(convert_ss_to_lp);
@@ -696,6 +706,8 @@ bool ServerDialog::config()
     Config.BanPackages = ban_packages.toList();
     Config.setValue("BanPackages", Config.BanPackages);
     Config.setValue("EnableLordConvertion", convert_lord->isChecked());
+    Config.setValue("LordAllowsMajority", lord_allows_majority->isChecked());
+    Config.setValue("BattleRoyalPeachAsWine", battle_royal_peach->currentData());
 
     QStringList card_conversions;
     if (convert_ds_to_dp->isChecked()) card_conversions << "DragonPhoenix";

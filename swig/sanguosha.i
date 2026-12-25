@@ -945,6 +945,8 @@ enum TriggerEvent
 
     DFDebut, // for Dragon Phoenix Debut
 
+    GeneralShownFinished, // After the enclosing resolution and its card cleanup.
+
     NumOfEvents
 };
 

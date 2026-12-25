@@ -1517,6 +1517,9 @@ bool Player::isCardLimited(const Card *card, Card::HandlingMethod method, bool i
 {
     if (method == Card::MethodNone)
         return false;
+    if ((method == Card::MethodUse || method == Card::MethodResponse)
+        && getMark("BattleRoyalPeachMode") > 0 && card->isKindOf("Peach") && !card->isVirtualCard())
+        return true;
     if (card->getTypeId() == Card::TypeSkill && method == card->getHandlingMethod()) {
         foreach (int card_id, card->getSubcards()) {
             const Card *c = Sanguosha->getCard(card_id);
@@ -1939,22 +1942,28 @@ bool Player::willBeFriendWith(const Player *player) const
         if (kingdom.isEmpty())
             kingdom = getActualGeneral1()->getKingdom();
         int i = 1;
-        bool has_lord = isAlive() && isLord();
+        if (player->getRole() == "careerist")
+            return false;
 
-        if (!has_lord) {
+        const Player *lord = getLord(true);
+        if (lord && lord->isDead())
+            return false;
+
+        const bool allows_majority = qobject_cast<const Room *>(parent())
+            ? Config.value("LordAllowsMajority", true).toBool()
+            : ServerInfo.LordAllowsMajority;
+        const bool exempt_from_limit = lord && (lord == this || allows_majority);
+
+        if (!exempt_from_limit) {
             foreach (const Player *p, getSiblings()) {
                 if (p->getKingdom() == kingdom) {
-                    if (p->isAlive() && p->isLord()) {
-                        has_lord = true;
-                        break;
-                    }
                     if (p->hasShownOneGeneral() && p->getRole() != "careerist")
                         ++i;
                 }
             }
         }
 
-        if (!has_lord && i > (parent()->findChildren<const Player *>().length() / 2))
+        if (!exempt_from_limit && i > (parent()->findChildren<const Player *>().length() / 2))
             return false;
         else if (kingdom == player->getKingdom())
             return true;

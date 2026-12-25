@@ -27,6 +27,7 @@
 #include "lua-wrapper.h"
 #include "standard.h"
 #include "roomthread.h"
+#include "json.h"
 
 #include <QFile>
 
@@ -1110,6 +1111,139 @@ const Card *ShowDistanceCard::validate(CardUseStruct &card_use) const
         card_use.from->showGeneral(card_use.from->inHeadSkills(skill));
     }
     return NULL;
+}
+
+static bool canUseReward(const Card *card, const CardUseStruct &use, const QString &mark)
+{
+    return use.from && use.from->isAlive() && use.from->getPhase() == Player::Play
+        && use.from->getRoom()->getCurrent() == use.from
+        && use.from->getRoom()->getRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY
+        && use.from->getMark(mark) > 0 && card->getSubcards().isEmpty();
+}
+
+HalfMaxHpCard::HalfMaxHpCard()
+{
+    target_fixed = true;
+    will_throw = false;
+}
+
+const Card *HalfMaxHpCard::validate(CardUseStruct &use) const
+{
+    return canUseReward(this, use, "@halfmaxhp") && use.to.isEmpty() ? this : NULL;
+}
+
+void HalfMaxHpCard::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &) const
+{
+    room->removePlayerMark(source, "@halfmaxhp");
+    source->drawCards(1, "halfmaxhp");
+}
+
+CompanionCard::CompanionCard()
+{
+    target_fixed = true;
+    will_throw = false;
+}
+
+const Card *CompanionCard::validate(CardUseStruct &use) const
+{
+    if (getUserString() == "peach" || showSkill() == "_companion") {
+        if (!use.from || !getSubcards().isEmpty() || !use.to.isEmpty())
+            return NULL;
+        Room *room = use.from->getRoom();
+        if (room->getRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE)
+            return validateInResponse(use.from);
+        if (!canUseReward(this, use, "@companion") || use.from->hasFlag("Global_PreventPeach"))
+            return NULL;
+        Card *peach = Sanguosha->cloneCard("peach", Card::NoSuit, 0);
+        if (!peach) return NULL;
+        peach->deleteLater();
+        peach->setSkillName("companion");
+        if (!peach->isAvailable(use.from)) return NULL;
+        room->removePlayerMark(use.from, "@companion");
+        return peach;
+    }
+    return canUseReward(this, use, "@companion") && use.to.isEmpty() ? this : NULL;
+}
+
+const Card *CompanionCard::validateInResponse(ServerPlayer *user) const
+{
+    if (!user || user->getMark("@companion") <= 0 || !getSubcards().isEmpty()
+        || user->hasFlag("Global_PreventPeach"))
+        return NULL;
+    Room *room = user->getRoom();
+    if (room->getRoomState()->getCurrentCardUseReason() != CardUseStruct::CARD_USE_REASON_RESPONSE_USE
+        || !room->getRoomState()->getCurrentCardUsePattern().split("+").contains("peach"))
+        return NULL;
+    Card *peach = Sanguosha->cloneCard("peach", Card::NoSuit, 0);
+    if (!peach)
+        return NULL;
+    peach->deleteLater();
+    peach->setSkillName("companion");
+    if (user->isCardLimited(peach, Card::MethodUse))
+        return NULL;
+    room->removePlayerMark(user, "@companion");
+    return peach;
+}
+
+void CompanionCard::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &) const
+{
+    room->removePlayerMark(source, "@companion");
+    source->drawCards(2, "companion");
+}
+
+FirstShowCard::FirstShowCard()
+{
+    target_fixed = true;
+    will_throw = false;
+}
+
+const Card *FirstShowCard::validate(CardUseStruct &use) const
+{
+    if (!canUseReward(this, use, "@firstshow") || use.to.size() > 1)
+        return NULL;
+    if (!use.to.isEmpty()) {
+        ServerPlayer *target = use.to.first();
+        if (!target || target == use.from || !target->isAlive() || target->hasShownAllGenerals())
+            return NULL;
+    }
+    if (use.from->getHandcardNum() < 4)
+        return this;
+    foreach (ServerPlayer *target, use.from->getRoom()->getOtherPlayers(use.from)) {
+        if (!target->hasShownAllGenerals())
+            return this;
+    }
+    return NULL;
+}
+
+void FirstShowCard::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const
+{
+    room->removePlayerMark(source, "@firstshow");
+    if (source->getHandcardNum() < 4)
+        source->drawCards(4 - source->getHandcardNum(), "firstshow");
+    if (!source->isAlive()) return;
+    QList<ServerPlayer *> candidates;
+    foreach (ServerPlayer *target, room->getOtherPlayers(source)) {
+        if (!target->hasShownAllGenerals())
+            candidates << target;
+    }
+    if (candidates.isEmpty()) return;
+    ServerPlayer *target = targets.isEmpty() ? NULL : targets.first();
+    if (!candidates.contains(target))
+        target = room->askForPlayerChosen(source, candidates, "firstshow", "@firstshow-see");
+    if (!target) return;
+
+    QStringList choices;
+    if (!target->hasShownGeneral1()) choices << "head_general";
+    if (!target->hasShownGeneral2()) choices << "deputy_general";
+    if (choices.isEmpty()) return;
+    room->setPlayerFlag(target, "XianquTarget");
+    const QString choice = choices.size() == 1 ? choices.first()
+        : room->askForChoice(source, "firstshow_see", choices.join("+"), QVariant(), "@firstshow-choose:" + target->objectName());
+    room->setPlayerFlag(target, "-XianquTarget");
+    const QString name = choice == "head_general" ? target->getActualGeneral1Name() : target->getActualGeneral2Name();
+    if (!name.isEmpty())
+        room->doNotify(source, QSanProtocol::S_COMMAND_VIEW_GENERALS,
+            JsonArray() << "firstshow" << JsonUtils::toJsonArray(QStringList() << name));
 }
 
 TransferCard::TransferCard()

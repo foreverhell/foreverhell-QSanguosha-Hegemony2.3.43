@@ -33,6 +33,8 @@
 #include <QGraphicsProxyWidget>
 #include <QGraphicsSceneMouseEvent>
 #include <QMenu>
+#include <QToolButton>
+#include <QtMath>
 #include <QPixmapCache>
 #include <QParallelAnimationGroup>
 
@@ -76,6 +78,46 @@ Dashboard::Dashboard(QGraphicsItem *widget)
     // only do this after you create all frames.
     _createControls();
     _createExtraButtons();
+
+    const QStringList rewardNames = QStringList() << "HalfMaxHpCard" << "CompanionCard" << "FirstShowCard";
+    for (int i = 0; i < rewardNames.size(); ++i) {
+        const QString name = rewardNames.at(i);
+        QToolButton *button = new QToolButton;
+        button->setIcon(QIcon("image/card/" + name + ".png"));
+        button->setIconSize(QSize(32, 44));
+        button->setFocusPolicy(Qt::NoFocus);
+        button->setToolTip(Sanguosha->translate(":" + name)
+            + (i == 1 ? QStringLiteral("\n出牌阶段右键可将其当【桃】使用。") : QString()));
+        QGraphicsProxyWidget *proxy = new QGraphicsProxyWidget(this);
+        proxy->setWidget(button);
+        proxy->setZValue(1000);
+        proxy->hide();
+        rewardCards << proxy;
+        const auto submit = [name](bool peach) {
+            SkillCard *card = Sanguosha->cloneSkillCard(name);
+            if (!card) return;
+            card->deleteLater();
+            if (peach) card->setShowSkill("_companion");
+            ClientInstance->onPlayerResponseCard(card, QList<const Player *>());
+        };
+        connect(button, &QToolButton::clicked, this, [submit, i]() {
+            submit(i == 1 && ClientInstance->getStatus() == Client::RespondingUse);
+        });
+        if (i == 1) {
+            button->setContextMenuPolicy(Qt::CustomContextMenu);
+            connect(button, &QToolButton::customContextMenuRequested, this, [button, submit](const QPoint &pos) {
+                if (ClientInstance->getStatus() != Client::Playing || !Self->isWounded()
+                    || Self->hasFlag("Global_PreventPeach"))
+                    return;
+                QMenu menu;
+                QAction *peach = menu.addAction(Sanguosha->translate("peach"));
+                if (menu.exec(button->mapToGlobal(pos)) == peach && ClientInstance->getStatus() == Client::Playing)
+                    submit(true);
+            });
+        }
+    }
+    connect(ClientInstance, &Client::player_mark_changed, this, &Dashboard::updateRewardCards);
+    connect(ClientInstance, &Client::status_changed, this, &Dashboard::updateRewardCards);
 
     connect(_m_avatarIcon, &GraphicsPixmapHoverItem::hover_enter, this, &Dashboard::onAvatarHoverEnter);
     connect(_m_avatarIcon, &GraphicsPixmapHoverItem::hover_leave, this, &Dashboard::onAvatarHoverLeave);
@@ -1111,6 +1153,12 @@ void Dashboard::_adjustCards()
     int cardHeight = G_COMMON_LAYOUT.m_cardNormalHeight;
     int middleWidth = width - layout->m_leftWidth - layout->m_rightWidth - this->getButtonWidgetWidth();
     QRect rowRect = QRect(leftWidth, layout->m_normalHeight - cardHeight - 3, middleWidth, cardHeight);
+    for (QGraphicsProxyWidget *reward : rewardCards) {
+        if (reward->isVisible()) {
+            reward->setPos(rowRect.left(), rowRect.bottom() - reward->size().height());
+            rowRect.setLeft(rowRect.left() + qCeil(reward->size().width()) + 2);
+        }
+    }
     for (int i = 0; i < maxCards; i++)
         row.push_back(m_handCards[i]);
 
@@ -1137,6 +1185,35 @@ void Dashboard::_adjustCards()
             card->setHomePos(newPos);
         }
     }
+}
+
+void Dashboard::updateRewardCards()
+{
+    if (!Self) return;
+    const QStringList marks = QStringList() << "@halfmaxhp" << "@companion" << "@firstshow";
+    const bool playing = ClientInstance->getStatus() == Client::Playing;
+    const bool peach = ClientInstance->getStatus() == Client::RespondingUse
+        && ClientInstance->getRoomState()->getCurrentCardUsePattern().split("+").contains("peach")
+        && !Self->hasFlag("Global_PreventPeach");
+    bool canPioneer = Self->getHandcardNum() < 4;
+    if (!canPioneer) {
+        foreach (const Player *p, Self->getAliveSiblings()) {
+            if (!p->hasShownAllGenerals()) {
+                canPioneer = true;
+                break;
+            }
+        }
+    }
+    for (int i = 0; i < rewardCards.size(); ++i) {
+        const int count = Self->getMark(marks.at(i));
+        QToolButton *button = qobject_cast<QToolButton *>(rewardCards.at(i)->widget());
+        button->setText(QString::number(count));
+        button->setToolButtonStyle(count > 1 ? Qt::ToolButtonTextUnderIcon : Qt::ToolButtonIconOnly);
+        button->adjustSize();
+        rewardCards.at(i)->setVisible(count > 0);
+        button->setEnabled((playing && (i != 2 || canPioneer)) || (i == 1 && peach));
+    }
+    adjustCards(false);
 }
 
 int Dashboard::getMiddleWidth()

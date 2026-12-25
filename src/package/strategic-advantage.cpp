@@ -1155,26 +1155,28 @@ void AllianceFeast::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> 
 void AllianceFeast::onEffect(const CardEffectStruct &effect) const
 {
     Room *room = effect.to->getRoom();
-    if (effect.to->getMark(objectName()) > 0) {
-        effect.to->drawCards(effect.to->getMark(objectName()), objectName());
-    } else {
+    if (effect.to == effect.from) {
+        const int total = effect.to->getMark(objectName());
         QStringList choices;
-        if (effect.to->isWounded())
-            choices << "recover";
-        choices << "draw";
-        QString choice = room->askForChoice(effect.to, objectName(), choices.join("+"));
-        if (choice == "recover") {
+        for (int points = 0; points <= qMin(total, effect.to->getLostHp()); ++points)
+            choices << QString::number(points);
+        const int recovery = choices.size() == 1 ? 0
+            : room->askForChoice(effect.to, "alliancefeast_draw", choices.join("+"), QVariant(), "@alliancefeast-choose").toInt();
+        if (total > recovery)
+            effect.to->drawCards(total - recovery, objectName());
+        if (recovery > 0 && effect.to->isAlive()) {
             RecoverStruct recover;
             recover.who = effect.from;
+            recover.recover = recovery;
             room->recover(effect.to, recover);
-        } else {
-            effect.to->drawCards(1, objectName());
-            if (effect.to->isChained()) {
-                effect.to->setChained(false);
-                room->setEmotion(effect.to, "chain");
-                room->broadcastProperty(effect.to, "chained");
-                room->getThread()->trigger(ChainStateChanged, room, effect.to);
-            }
+        }
+    } else {
+        effect.to->drawCards(1, objectName());
+        if (effect.to->isAlive() && effect.to->isChained()) {
+            effect.to->setChained(false);
+            room->setEmotion(effect.to, "chain");
+            room->broadcastProperty(effect.to, "chained");
+            room->getThread()->trigger(ChainStateChanged, room, effect.to);
         }
     }
 }
@@ -1229,7 +1231,7 @@ class ThreatenEmperorSkill : public TriggerSkill
 public:
     ThreatenEmperorSkill() : TriggerSkill("threaten_emperor")
     {
-        events << EventPhaseChanging;
+        events << EventPhaseEnd << EventPhaseChanging;
         global = true;
     }
 
@@ -1238,23 +1240,27 @@ public:
         return 1;
     }
 
-    virtual TriggerList triggerable(TriggerEvent, Room *room, ServerPlayer *, QVariant &data) const
+    virtual void record(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &data) const
+    {
+        if (event == EventPhaseChanging && player
+            && data.value<PhaseChangeStruct>().to == Player::NotActive
+            && player->getMark("ThreatenEmperorExtraTurn") > 0)
+            room->setPlayerMark(player, "ThreatenEmperorExtraTurn", 0);
+    }
+
+    virtual TriggerList triggerable(TriggerEvent event, Room *, ServerPlayer *player, QVariant &) const
     {
         TriggerList list;
-        PhaseChangeStruct change = data.value<PhaseChangeStruct>();
-        if (change.to != Player::NotActive)
-            return list;
-        foreach(ServerPlayer *p, room->getAllPlayers())
-            if (p->getMark("ThreatenEmperorExtraTurn") > 0)
-                list.insert(p, QStringList(objectName()));
-
+        if (event == EventPhaseEnd && player && player->isAlive() && player->getPhase() == Player::Discard
+            && player->getMark("ThreatenEmperorExtraTurn") > 0)
+            list.insert(player, QStringList(objectName()));
         return list;
     }
 
     virtual bool cost(TriggerEvent, Room *room, ServerPlayer *, QVariant &data, ServerPlayer *ask_who) const
     {
         ask_who->removeMark("ThreatenEmperorExtraTurn");
-        return room->askForCard(ask_who, "..", "@threaten_emperor", data);
+        return room->askForCard(ask_who, ".|.|.|hand", "@threaten_emperor", data, Card::MethodDiscard);
     }
 
     virtual bool effect(TriggerEvent, Room *room, ServerPlayer *, QVariant &, ServerPlayer *ask_who) const
@@ -1331,17 +1337,31 @@ void ImperialOrder::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> 
 void ImperialOrder::onEffect(const CardEffectStruct &effect) const
 {
     Room *room = effect.to->getRoom();
-    if (room->askForCard(effect.to, "EquipCard", "@imperial_order-equip"))
-        return;
+    ServerPlayer *target = effect.to;
     QStringList choices;
-    choices << "losehp";
-    QString choice = room->askForChoice(effect.to, objectName(), choices.join("+"));
-    if (choice == "show") {
-        effect.to->askForGeneralShow();
-        effect.to->drawCards(1, objectName());
-    } else {
-        room->loseHp(effect.to);
+    if (!target->hasShownGeneral1() && target->canShowGeneral("h"))
+        choices << "show_head";
+    if (target->getGeneral2() && !target->hasShownGeneral2() && target->canShowGeneral("d"))
+        choices << "show_deputy";
+    foreach (const Card *card, target->getCards("he")) {
+        if (card->isKindOf("EquipCard") && !target->isJilei(card)) {
+            choices << "dis_equip";
+            break;
+        }
     }
+    choices << "losehp";
+    const QString choice = choices.size() == 1 ? choices.first()
+        : room->askForChoice(target, objectName(), choices.join("+"), QVariant(), "@imperial_order-choose");
+    if (choice == "show_head" || choice == "show_deputy") {
+        target->showGeneral(choice == "show_head", true, true, false);
+        if (target->isAlive() && (choice == "show_head" ? target->hasShownGeneral1() : target->hasShownGeneral2()))
+            target->drawCards(1, objectName());
+        return;
+    }
+    if (choice == "dis_equip" && room->askForCard(target, "EquipCard|.|.|he", "@imperial_order-equip",
+            QVariant(), Card::MethodDiscard))
+        return;
+    room->loseHp(target);
 }
 
 StrategicAdvantagePackage::StrategicAdvantagePackage()

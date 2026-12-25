@@ -211,8 +211,67 @@ void RoomThread::run()
 //     return a->getCurrentPriority() > b->getCurrentPriority();
 // }
 
+RoomThread::RevealResolution::RevealResolution(RoomThread *thread, bool enabled)
+    : thread(enabled && !thread->collecting_reveals ? thread : NULL)
+{
+    if (this->thread)
+        thread->collecting_reveals = true;
+}
+
+RoomThread::RevealResolution::~RevealResolution()
+{
+    if (thread) {
+        thread->pending_reveals.clear();
+        thread->collecting_reveals = false;
+    }
+}
+
+void RoomThread::RevealResolution::finish()
+{
+    if (!thread)
+        return;
+
+    RoomThread *owner = thread;
+    QHash<ServerPlayer *, QString> reveals;
+    reveals.swap(owner->pending_reveals);
+    owner->collecting_reveals = false;
+    thread = NULL;
+
+    if (reveals.isEmpty())
+        return;
+
+    bool resolved = false;
+    foreach (ServerPlayer *player, owner->room->getAllPlayers()) {
+        if (player->isAlive() && reveals.contains(player)) {
+            QVariant data = reveals.value(player);
+            owner->trigger(GeneralShownFinished, owner->room, player, data);
+            resolved = true;
+        }
+    }
+    if (resolved && !owner->room->getAlivePlayers().isEmpty()) {
+        const QString winner = owner->game_rule->getWinner(owner->room->getAlivePlayers().first());
+        if (!winner.isNull())
+            owner->room->gameOver(winner);
+    }
+}
+
+void RoomThread::notifyGeneralShown(ServerPlayer *player, const QString &positions)
+{
+    RevealResolution resolution(this);
+    QString &pending = pending_reveals[player];
+    foreach (QChar position, positions) {
+        if (!pending.contains(position))
+            pending.append(position);
+    }
+    QVariant data = positions;
+    trigger(GeneralShown, room, player, data);
+    resolution.finish();
+}
+
 bool RoomThread::trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *target, QVariant &data)
 {
+    RevealResolution resolution(this, triggerEvent != TurnStart
+        && triggerEvent != EventPhaseProceeding);
     // push it to event stack
     EventTriplet triplet(triggerEvent, room, target);
     event_stack.push_back(triplet);
@@ -450,6 +509,7 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *ta
                             foreach (ServerPlayer *zuoci, zuocis)
                                 room->setPlayerFlag(zuoci, "HuanshenSkillChecking");
                         }
+                        RevealResolution skill_resolution(this);
                         bool do_effect = result_skill->cost(triggerEvent, room, skill_target, data, p);
                         foreach (ServerPlayer *zuoci, room->getAlivePlayers())
                             room->setPlayerFlag(zuoci, "-HuanshenSkillChecking");
@@ -495,6 +555,7 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *ta
                         //----------------------------------------------- TriggerSkill::effect
                         if (do_effect) {
                             broken = result_skill->effect(triggerEvent, room, skill_target, data, p);
+                            skill_resolution.finish();
                             if (broken) {
                                 if (mainskill != NULL) {
                                     QStringList skill_positions = room->getTag(mainskill->objectName() + p->objectName()).toStringList();    //remove this record before broken
@@ -507,6 +568,7 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *ta
                                 break;
                             }
                         }
+                        skill_resolution.finish();
                         //-----------------------------------------------
                         if (mainskill != NULL) {
                             QStringList skill_positions = room->getTag(mainskill->objectName() + p->objectName()).toStringList();           //remove this record
@@ -666,6 +728,7 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *ta
         throw throwed_event;
     }
 
+    resolution.finish();
     room->tryPause();
     return broken;
 }

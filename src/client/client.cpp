@@ -1762,8 +1762,10 @@ void Client::setMark(const QVariant &mark_var)
     int value = mark_str[2].toInt();
 
     ClientPlayer *player = getPlayer(who);
-    if (player)
+    if (player) {
         player->setMark(mark, value);
+        emit player_mark_changed();
+    }
 }
 
 void Client::onPlayerChooseSuit(const QString &suit)

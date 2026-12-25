@@ -208,6 +208,7 @@ int ServerPlayer::getMaxCards(MaxCardsType::MaxCardsCount type) const
         origin = qMax(getHp(), 0);
 
     origin += Sanguosha->correctMaxCards(this, false, type);
+    origin += getMark("HalfMaxHpHandLimit");
 
     return qMax(origin, 0);
 }
@@ -1516,6 +1517,29 @@ bool ServerPlayer::showSkill(const QString &skill_name, const QString &skill_pos
     return result;
 }
 
+static QString roleOnReveal(ServerPlayer *player, const QString &kingdom)
+{
+    Room *room = player->getRoom();
+    if (player->getGeneral()->isLord())
+        return HegemonyMode::GetMappedRole(kingdom);
+
+    ServerPlayer *lord = room->getLord(kingdom, true);
+    if (lord && lord->isDead())
+        return "careerist";
+
+    if (!lord || !Config.value("LordAllowsMajority", true).toBool()) {
+        int members = 1;
+        foreach (ServerPlayer *other, room->getOtherPlayers(player, true)) {
+            if (other->getKingdom() == kingdom && other->hasShownOneGeneral()
+                && other->getRole() != "careerist")
+                ++members;
+        }
+        if (members > room->getPlayers().length() / 2)
+            return "careerist";
+    }
+    return HegemonyMode::GetMappedRole(kingdom);
+}
+
 void ServerPlayer::showGeneral(bool head_general, bool trigger_event, bool sendLog, bool ignore_rule)
 {
     QStringList names = room->getTag(objectName()).toStringList();
@@ -1564,29 +1588,10 @@ void ServerPlayer::showGeneral(bool head_general, bool trigger_event, bool sendL
             QString kingdom = getKingdom() != getGeneral()->getKingdom() ? getKingdom() : getGeneral()->getKingdom();
             room->setPlayerProperty(this, "kingdom", kingdom);
 
-            QString role = HegemonyMode::GetMappedRole(kingdom);
-            int i = 1;
-            bool has_lord = isAlive() && getGeneral()->isLord();
-            if (!has_lord) {
-                foreach (ServerPlayer *p, room->getOtherPlayers(this, true)) {
-                    if (p->getKingdom() == kingdom) {
-                        if (p->getGeneral()->isLord()) {
-                            has_lord = true;
-                            break;
-                        }
-                        if (p->hasShownOneGeneral() && p->getRole() != "careerist")
-                            ++i;
-                    }
-                }
-            }
-
-            if ((!has_lord && i > (room->getPlayers().length() / 2)) || (has_lord && getLord(true)->isDead()))
-                role = "careerist";
-
-            room->setPlayerProperty(this, "role", role);
+            room->setPlayerProperty(this, "role", roleOnReveal(this, kingdom));
         }
 
-        if (isLord()) {
+        if (isLord() && Config.value("LordAllowsMajority", true).toBool()) {
             QString kingdom = getKingdom();
             foreach (ServerPlayer *p, room->getPlayers()) {
                 if (p->getKingdom() == kingdom && p->getRole() == "careerist") {
@@ -1633,26 +1638,7 @@ void ServerPlayer::showGeneral(bool head_general, bool trigger_event, bool sendL
             QString kingdom = getKingdom() != getGeneral()->getKingdom() ? getKingdom() : getGeneral()->getKingdom();
             room->setPlayerProperty(this, "kingdom", kingdom);
 
-            QString role = HegemonyMode::GetMappedRole(kingdom);
-            int i = 1;
-            bool has_lord = isAlive() && getGeneral()->isLord();
-            if (!has_lord) {
-                foreach (ServerPlayer *p, room->getOtherPlayers(this, true)) {
-                    if (p->getKingdom() == kingdom) {
-                        if (p->getGeneral()->isLord()) {
-                            has_lord = true;
-                            break;
-                        }
-                        if (p->hasShownOneGeneral() && p->getRole() != "careerist")
-                            ++i;
-                    }
-                }
-            }
-
-            if ((!has_lord && i > (room->getPlayers().length() / 2)) || (has_lord && getLord(true)->isDead()))
-                role = "careerist";
-
-            room->setPlayerProperty(this, "role", role);
+            room->setPlayerProperty(this, "role", roleOnReveal(this, kingdom));
         }
     }
 
@@ -1665,13 +1651,12 @@ void ServerPlayer::showGeneral(bool head_general, bool trigger_event, bool sendL
         room->sendLog(log);
     }
 
+    room->filterCards(this, getCards("he"), true);
+
     if (trigger_event) {
         Q_ASSERT(room->getThread() != NULL);
-        QVariant data = (head_general ? "h" : "d");
-        room->getThread()->trigger(GeneralShown, room, this, data);
+        room->getThread()->notifyGeneralShown(this, head_general ? "h" : "d");
     }
-
-    room->filterCards(this, getCards("he"), true);
 }
 
 void ServerPlayer::hideGeneral(bool head_general)
@@ -1924,8 +1909,7 @@ bool ServerPlayer::askForGeneralShow(bool head, bool deputy, bool all, bool refu
     room->sendLog(log);
 
     Q_ASSERT(room->getThread() != NULL);
-    QVariant data = shows.join("");
-    room->getThread()->trigger(GeneralShown, room, this, data);
+    room->getThread()->notifyGeneralShown(this, shows.join(""));
 
     return choice.startsWith("s");
 }
@@ -2162,7 +2146,7 @@ void ServerPlayer::changeToLord()
     room->setPlayerMark(this, "HalfMaxHpLeft", doubleMaxHp % 2);
 
     setMaxHp(doubleMaxHp / 2);
-    setHp(doubleMaxHp / 2);
+    setHp(qMin(getHp(), getMaxHp()));
 
     room->broadcastProperty(this, "maxhp");
     room->broadcastProperty(this, "hp");

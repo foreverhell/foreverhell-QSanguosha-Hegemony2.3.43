@@ -46,6 +46,7 @@ struct ServerInfoStruct
     bool ForbidAddingRobot;
     bool DisableChat;
     bool FirstShowingReward;
+    bool LordAllowsMajority = true;
 
     bool DuringGame;
 };

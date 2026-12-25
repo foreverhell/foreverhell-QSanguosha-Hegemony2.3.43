@@ -431,7 +431,7 @@ class Guixiu : public TriggerSkill
 public:
     Guixiu() : TriggerSkill("guixiu")
     {
-        events << GameStart << GeneralShown << GeneralRemoved << DFDebut;
+        events << GameStart << GeneralShownFinished << GeneralRemoved << DFDebut;
         frequency = Frequent;
     }
 
@@ -445,9 +445,9 @@ public:
         if (triggerEvent == GameStart || triggerEvent == DFDebut) {
             if (TriggerSkill::triggerable(player))
                 room->setPlayerMark(player, objectName(), 1); // for guixiu2
-        } else if (triggerEvent == GeneralShown) {
+        } else if (triggerEvent == GeneralShownFinished) {
             if (TriggerSkill::triggerable(player))
-                return (data.toBool() == player->inHeadSkills(objectName())) ? QStringList(objectName()) : QStringList();
+                return data.toString().contains(player->inHeadSkills(objectName()) ? 'h' : 'd') ? QStringList(objectName()) : QStringList();
         } else if (data.toString() == "mifuren" && player->getMark(objectName()) > 0 && player->isWounded())
             return QStringList(objectName());
 
@@ -472,7 +472,7 @@ public:
 
     virtual bool effect(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &, ServerPlayer *) const
     {
-        if (triggerEvent == GeneralShown)
+        if (triggerEvent == GeneralShownFinished)
             player->drawCards(2, objectName());
         else if (triggerEvent == GeneralRemoved) {
             LogMessage log;

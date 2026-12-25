@@ -39,7 +39,7 @@ try {
     $runtime = Join-Path $build "game"
     New-Item -ItemType Directory -Force -Path $runtime | Out-Null
     Copy-Item $exe, (Join-Path $build "sanguosha.qm") -Destination $runtime -Force
-    foreach ($asset in @("audio", "diy", "font", "image", "lang", "lua", "rule",
+    foreach ($asset in @("ai-selector", "audio", "diy", "font", "image", "lang", "lua", "rule",
             "resource", "skins", "style-sheet", "ui-script", "qt_zh_CN.qm", "fmodex64.dll")) {
         Copy-Item (Join-Path $source $asset) -Destination $runtime -Recurse -Force
     }

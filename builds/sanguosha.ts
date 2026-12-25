@@ -4043,6 +4043,22 @@ P = 你自己, R = 你所在的房间</translation>
         <translation>启用君主替换</translation>
     </message>
     <message>
+        <source>Living lords exempt their kingdom from the half-player limit</source>
+        <translation>有存活君主时，同势力超过半数也不转为野心家</translation>
+    </message>
+    <message>
+        <source>Peach in battle royal</source>
+        <translation>鏖战中【桃】的用法</translation>
+    </message>
+    <message>
+        <source>Peach as Slash or Jink</source>
+        <translation>【桃】当普通【杀】或【闪】</translation>
+    </message>
+    <message>
+        <source>Peach as Analeptic</source>
+        <translation>【桃】当【酒】</translation>
+    </message>
+    <message>
         <location filename="../src/dialog/serverdialog.cpp" line="361"/>
         <source>Upperlimit for use time of luck card</source>
         <translation>手气卡使用次数上限</translation>

@@ -61,6 +61,19 @@ public:
     void actionNormal(GameRule *game_rule);
 
     const QList<EventTriplet> *getEventStack() const;
+    void notifyGeneralShown(ServerPlayer *player, const QString &positions);
+
+    class RevealResolution
+    {
+    public:
+        explicit RevealResolution(RoomThread *thread, bool enabled = true);
+        ~RevealResolution();
+        void finish();
+
+    private:
+        RoomThread *thread;
+        Q_DISABLE_COPY(RevealResolution)
+    };
 
 protected:
     virtual void run();
@@ -75,6 +88,8 @@ private:
     QSet<QString> skillSet;
 
     QList<EventTriplet> event_stack;
+    bool collecting_reveals = false;
+    QHash<ServerPlayer *, QString> pending_reveals;
     GameRule *game_rule;
 };
 

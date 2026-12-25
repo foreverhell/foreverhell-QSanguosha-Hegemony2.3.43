@@ -89,7 +89,7 @@ return {
 
 	["threaten_emperor"] = "挟天子以令诸侯",
 	[":threaten_emperor"] = "锦囊牌\n\n使用时机：出牌阶段。\n使用目标：为大势力角色且于出牌阶段内的你。\n作用效果：目标对应的角色结束出牌阶段→当前回合的弃牌阶段结束时，其可弃置一张手牌▷其获得一个额外回合。",
-	["@threaten_emperor"] = "受到【挟天子以令诸侯】影响，你可以弃置一张牌，获得一个额外的回合",
+	["@threaten_emperor"] = "受到【挟天子以令诸侯】影响，你可以弃置一张手牌，获得一个额外的回合",
 
 	["imperial_order"] = "敕令",
 	[":imperial_order"] = "锦囊牌\n\n使用时机：出牌阶段。\n使用目标：所有没有势力的角色。\n作用效果：目标对应的角色选择：1.明置一张武将牌，其摸一张牌；2.弃置一张装备牌；3.失去1点体力。\n\n※若此牌未因使用此效果而进入弃牌堆时，则改为将此牌移出游戏，然后于此回合结束时视为对所有未确定势力的角色使用此牌。",
@@ -102,6 +102,7 @@ return {
 	["imperial_order:show_deputy"] = "明置副将",
 	["imperial_order:dis_equip"] = "弃置装备",
 	["imperial_order:cancel"] = "失去体力",
+	["imperial_order:losehp"] = "失去1点体力",
 	["@imperial_order-equip"] = "敕令：选择一张装备牌弃置",
 	
 }

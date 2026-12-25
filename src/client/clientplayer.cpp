@@ -244,7 +244,14 @@ void ClientPlayer::setMark(const QString &mark, int value)
     while (itor.hasNext()) {
         itor.next();
         if (itor.key().startsWith("@") && itor.value() > 0) {
-            QString mark_text = QString("<img src='image/mark/%1.png' />").arg(itor.key());
+            QString reward;
+            if (itor.key() == "@halfmaxhp") reward = "HalfMaxHpCard";
+            else if (itor.key() == "@companion") reward = "CompanionCard";
+            else if (itor.key() == "@firstshow") reward = "FirstShowCard";
+            if (this == Self && !reward.isEmpty()) continue;
+            QString mark_text = reward.isEmpty()
+                ? QString("<img src='image/mark/%1.png' />").arg(itor.key())
+                : QString("<img width='16' height='22' src='image/card/%1.png' />").arg(reward);
             if (itor.value() != 1)
                 mark_text.append(QString("%1").arg(itor.value()));
             if (this != Self)

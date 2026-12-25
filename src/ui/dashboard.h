@@ -251,6 +251,8 @@ protected:
     virtual void mouseReleaseEvent(QGraphicsSceneMouseEvent *mouseEvent);
     void _addHandCard(CardItem *card_item, bool prepend = false, const QString &footnote = QString());
     void updateHandCardTransferable(int cardId);
+    void updateRewardCards();
+    QList<QGraphicsProxyWidget *> rewardCards;
     void _adjustCards();
     void _adjustCards(const QList<CardItem *> &list, int y);
 

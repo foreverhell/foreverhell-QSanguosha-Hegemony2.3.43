@@ -99,6 +99,9 @@ Engine::Engine()
         addPackage(name);
 
     metaobjects.insert("TransferCard", &TransferCard::staticMetaObject);
+    metaobjects.insert("HalfMaxHpCard", &HalfMaxHpCard::staticMetaObject);
+    metaobjects.insert("CompanionCard", &CompanionCard::staticMetaObject);
+    metaobjects.insert("FirstShowCard", &FirstShowCard::staticMetaObject);
 
     transfer = new TransferSkill;
 
@@ -780,6 +783,8 @@ QString Engine::getSetupString() const
         flags.append("M");
     if (Config.RewardTheFirstShowingPlayer)
         flags.append("S");
+    if (!Config.value("LordAllowsMajority", true).toBool())
+        flags.append("L");
 
     QString server_name = Config.ServerName;
     QStringList setup_items;

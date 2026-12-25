@@ -283,6 +283,34 @@ public:
     const Card *validate(CardUseStruct &card_use) const;
 };
 
+class HalfMaxHpCard : public SkillCard
+{
+    Q_OBJECT
+public:
+    Q_INVOKABLE HalfMaxHpCard();
+    const Card *validate(CardUseStruct &use) const override;
+    void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const override;
+};
+
+class CompanionCard : public SkillCard
+{
+    Q_OBJECT
+public:
+    Q_INVOKABLE CompanionCard();
+    const Card *validate(CardUseStruct &use) const override;
+    const Card *validateInResponse(ServerPlayer *user) const override;
+    void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const override;
+};
+
+class FirstShowCard : public SkillCard
+{
+    Q_OBJECT
+public:
+    Q_INVOKABLE FirstShowCard();
+    const Card *validate(CardUseStruct &use) const override;
+    void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const override;
+};
+
 class TransferCard : public SkillCard
 {
     Q_OBJECT

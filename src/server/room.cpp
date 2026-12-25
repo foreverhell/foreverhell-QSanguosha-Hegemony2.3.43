@@ -466,6 +466,7 @@ void Room::killPlayer(ServerPlayer *victim, DamageStruct *reason)
 
 void Room::judge(JudgeStruct &judge_struct)
 {
+    RoomThread::RevealResolution resolution(thread);
     Q_ASSERT(judge_struct.who != NULL);
 
     JudgeStruct *judge_star = &judge_struct;
@@ -497,6 +498,7 @@ void Room::judge(JudgeStruct &judge_struct)
         msg.arg = judge_star->reason;
         sendLog(msg);
     }
+    resolution.finish();
 }
 
 void Room::sendJudgeResult(const JudgeStruct *judge)
@@ -1626,6 +1628,7 @@ const Card *Room::askForCard(ServerPlayer *player, const QString &pattern, const
     const QVariant &data, Card::HandlingMethod method, ServerPlayer *to,
     bool isRetrial, const QString &_skill_name, bool isProvision)
 {
+    RoomThread::RevealResolution resolution(thread);
 
     Q_ASSERT(pattern != "slash" || method != Card::MethodUse); // use askForUseSlashTo instead
     tryPause();
@@ -1680,6 +1683,7 @@ const Card *Room::askForCard(ServerPlayer *player, const QString &pattern, const
     if (card == NULL) {
         QVariant decisionData = QVariant::fromValue(QString("cardResponded:%1:%2:_nil_").arg(pattern).arg(prompt));
         thread->trigger(ChoiceMade, this, player, decisionData);
+        resolution.finish();
         return NULL;
     }
 
@@ -1831,6 +1835,7 @@ const Card *Room::askForCard(ServerPlayer *player, const QString &pattern, const
         setPlayerFlag(player, "continuing");
         result = askForCard(player, pattern, prompt, data, method, to, isRetrial);
     }
+    resolution.finish();
     return result;
 }
 
@@ -2136,6 +2141,7 @@ const Card *Room::askForSinglePeach(ServerPlayer *player, ServerPlayer *dying)
     tryPause();
     notifyMoveFocus(player, S_COMMAND_ASK_PEACH);
     _m_roomState.setCurrentCardUseReason(CardUseStruct::CARD_USE_REASON_RESPONSE_USE);
+    _m_roomState.setCurrentCardUsePattern(player == dying ? "peach+analeptic" : "peach");
 
     const Card *card = NULL;
 
@@ -2149,8 +2155,10 @@ const Card *Room::askForSinglePeach(ServerPlayer *player, ServerPlayer *dying)
         arg << peaches;
         bool success = doRequest(player, S_COMMAND_ASK_PEACH, arg, true);
         JsonArray clientReply = player->getClientReply().value<JsonArray>();
-        if (!success || clientReply.isEmpty() || !JsonUtils::isString(clientReply[0]))
+        if (!success || clientReply.isEmpty() || !JsonUtils::isString(clientReply[0])) {
+            _m_roomState.setCurrentCardUsePattern(QString());
             return NULL;
+        }
 
         card = Card::Parse(clientReply[0].toString());
     }
@@ -2159,20 +2167,18 @@ const Card *Room::askForSinglePeach(ServerPlayer *player, ServerPlayer *dying)
         card = NULL;
     if (card != NULL)
         card = card->validateInResponse(player);
-    else
+    _m_roomState.setCurrentCardUsePattern(QString());
+    if (!card)
         return NULL;
 
-    const Card *result = NULL;
-    if (card) {
-        QVariant decisionData = QVariant::fromValue(QString("peach:%1:%2:%3")
-            .arg(dying->objectName())
-            .arg(1 - dying->getHp())
-            .arg(card->toString()));
-        thread->trigger(ChoiceMade, this, player, decisionData);
-        result = card;
-    } else
-        result = askForSinglePeach(player, dying);
-    return result;
+    if (!card->isKindOf("Peach") && !(player == dying && card->isKindOf("Analeptic")))
+        return NULL;
+    QVariant decisionData = QVariant::fromValue(QString("peach:%1:%2:%3")
+        .arg(dying->objectName())
+        .arg(1 - dying->getHp())
+        .arg(card->toString()));
+    thread->trigger(ChoiceMade, this, player, decisionData);
+    return card;
 }
 
 QString Room::askForTriggerOrder(ServerPlayer *player, const QString &reason, SPlayerDataMap &skills, bool optional, const QVariant &data)
@@ -3887,6 +3893,7 @@ void Room::processClientReply(ServerPlayer *player, const Packet &packet)
 
 bool Room::useCard(const CardUseStruct &use, bool add_history)
 {
+    RoomThread::RevealResolution resolution(thread);
     CardUseStruct card_use = use;
     card_use.m_addHistory = false;
     card_use.m_isHandcard = true;
@@ -3951,6 +3958,7 @@ bool Room::useCard(const CardUseStruct &use, bool add_history)
                 card_use.card = wrapped;
                 wrapped->setShowSkill(card->showSkill());
                 wrapped->onUse(this, card_use);
+                resolution.finish();
                 return true;
             }
             if (card_use.card->isKindOf("Slash") && add_history && slash_count > 0)
@@ -4001,6 +4009,7 @@ bool Room::useCard(const CardUseStruct &use, bool add_history)
                 if (Sanguosha->getCard(id)->hasFlag("using"))
                     setCardFlag(id, "-using");
             }
+            resolution.finish();
         }
         throw triggerEvent;
     }
@@ -4009,6 +4018,7 @@ bool Room::useCard(const CardUseStruct &use, bool add_history)
     delete card;
     }
     */ //temporily revert this because it cause sudden exits
+    resolution.finish();
     return true;
 }
 
@@ -4179,6 +4189,7 @@ bool Room::isJinkEffected(ServerPlayer *user, const Card *jink)
 
 void Room::damage(const DamageStruct &data)
 {
+    RoomThread::RevealResolution resolution(thread);
     DamageStruct damage_data = data;
     if (damage_data.to == NULL || damage_data.to->isDead())
         return;
@@ -4195,7 +4206,8 @@ void Room::damage(const DamageStruct &data)
     // Predamage
     if (thread->trigger(Predamage, this, damage_data.from, qdata)) {
         REMOVE_QINGGANG_TAG
-            return;
+        resolution.finish();
+        return;
     }
 
     try {
@@ -4267,6 +4279,7 @@ void Room::damage(const DamageStruct &data)
         }
         throw triggerEvent;
     }
+    resolution.finish();
 }
 
 void Room::sendDamageLog(const DamageStruct &data)
@@ -4794,6 +4807,7 @@ void Room::moveCardsAtomic(CardsMoveStruct cards_move, bool forceMoveVisible)
 
 void Room::moveCardsAtomic(QList<CardsMoveStruct> cards_moves, bool forceMoveVisible)
 {
+    RoomThread::RevealResolution resolution(thread);
     cards_moves = _breakDownCardMoves(cards_moves);
     QSet<int> openPileCards;
     foreach (const CardsMoveStruct &move, cards_moves) {
@@ -4909,6 +4923,7 @@ void Room::moveCardsAtomic(QList<CardsMoveStruct> cards_moves, bool forceMoveVis
             thread->trigger(CardsMoveOneTime, this, player, data);
         }
     }
+    resolution.finish();
 }
 
 QList<CardsMoveStruct> Room::_breakDownCardMoves(QList<CardsMoveStruct> &cards_moves)
@@ -4947,6 +4962,7 @@ void Room::moveCards(QList<CardsMoveStruct> cards_moves, bool forceMoveVisible, 
 
 void Room::_moveCards(QList<CardsMoveStruct> cards_moves, bool forceMoveVisible, bool enforceOrigin)
 {
+    RoomThread::RevealResolution resolution(thread);
     // First, process remove card
 
     QList<CardsMoveOneTimeStruct> moveOneTimes = _mergeMoves(cards_moves);
@@ -5151,6 +5167,7 @@ void Room::_moveCards(QList<CardsMoveStruct> cards_moves, bool forceMoveVisible,
             thread->trigger(CardsMoveOneTime, this, player, data);
         }
     }
+    resolution.finish();
 }
 
 void Room::updateCardsOnLose(const CardsMoveStruct &move)
@@ -6659,7 +6676,8 @@ ServerPlayer *Room::askForPlayerChosen(ServerPlayer *player, const QList<ServerP
     AI *ai = player->getAI();
     ServerPlayer *choice = NULL;
     if (ai) {
-        choice = ai->askForPlayersChosen(targets, skillName, 1, optional ? 0 : 1).first();
+        const QList<ServerPlayer *> choices = ai->askForPlayersChosen(targets, skillName, 1, optional ? 0 : 1);
+        choice = choices.value(0);
         if (choice || !notify_skill)
             thread->delay();
     } else {

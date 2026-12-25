@@ -664,7 +664,8 @@ function SmartAI:getGeneralShowOrHide(player,optional,isShow,isDisableShow)--isD
 		if player:objectName() == self.player:objectName() then
 			if sgs.GetConfig("EnableLordConvertion", true) and self.player:getMark("Global_RoundCount") <= 1 and not self.player:hasShownGeneral1() then--已开启君主替换
 				if self.player:inHeadSkills("rende") or self.player:inHeadSkills("guidao")
-					or self.player:inHeadSkills("zhiheng") or self.player:inHeadSkills("jianxiong") then
+					or self.player:inHeadSkills("zhiheng") or self.player:inHeadSkills("jianxiong")
+					or self.player:inHeadSkills("xiangle") or self.player:inHeadSkills("fangzhu") then
 					if self.player:getPhase() == sgs.Player_RoundStart and self.player:canShowGeneral("h") then
 						head_value = head_value + 6
 						if self.player:inHeadSkills("jianxiong")  then
@@ -808,7 +809,7 @@ function SmartAI:getGeneralShowOrHide(player,optional,isShow,isDisableShow)--isD
 					end
 				end
 			end
-			if fazheng and self.player:isFriendWith(fazheng) then--尽量不亮可炫惑的技能
+			if fazheng and fazheng:isAlive() and self.player:isFriendWith(fazheng) then--尽量不亮可炫惑的技能
 				--每有一个可以发动炫惑的队友,各炫惑技能的亮将价值-1
 				local other_num = fazheng:getPlayerNumWithSameKingdom("AI") - 1 
 				local xuanhuo_priority = {"paoxiao", "tieqi", "kuanggu", "liegong", "wusheng", "longdan"}
@@ -1526,10 +1527,11 @@ function SmartAI:getGeneralShowOrHide(player,optional,isShow,isDisableShow)--isD
 				if head_value + allshown_value > 0 then table.insert(show_position,"head") end
 			end
 		elseif (player:canShowGeneral("h") and not player:hasShownGeneral1()) then--单将亮将考虑
-			if optional then--考虑不亮
+			--[[if optional then--考虑不亮
 				if head_value + value < 0 then return nil end
 				if head_value + value == 0 and not sgs.general_shown[player:objectName()]["head"] then return nil end
-			end
+			end]]
+			if self.player:getRole() ~= "careerist" and (head_value + value < 0) then return nil end
 			table.insert(show_position,"head")
 		elseif (player:canShowGeneral("d") and not player:hasShownGeneral2()) then--单将亮将考虑
 			if optional then--考虑不亮
@@ -1576,9 +1578,9 @@ sgs.ai_skill_choice.GameRule_AskForGeneralShow = function(self, choices)
 	local canCancel = string.find(choices, "cancel")
 	
 	--show_both_generals选项判断
-	local firstShow = ("luanji|niepan|bazhen|jianglve|diaodu|huoshui|qianhuan|chenglve|jinghe|dangxian|wanglie|sidi"):split("|")
+	local firstShow = ("luanji|niepan|bazhen|jianglve|diaodu|huoshui|qianhuan|chenglve|jinghe|dangxian|wanglie|sidi|jiejianglve|jiediaodu|jiejinghe"):split("|")
 	local bothShow = ("luanji+shuangxiong|luanji+huoshui|guanxing+yizhi"):split("|")
-	local followShow = ("wusheng|liegong|bazhen|cunsi|diaodu|xiongyi|huoshui|qianhuan|jihun|chenglve|dangxian|wanglie|sidi"):split("|")
+	local followShow = ("wusheng|liegong|bazhen|cunsi|diaodu|xiongyi|huoshui|qianhuan|jihun|chenglve|dangxian|wanglie|sidi|jiediaodu"):split("|")
 
 	local show_position = self:getGeneralShowOrHide(self.player,(canCancel and true or false),true)
 	if not show_position then return "cancel"
@@ -1588,7 +1590,8 @@ sgs.ai_skill_choice.GameRule_AskForGeneralShow = function(self, choices)
 	
 	if sgs.GetConfig("EnableLordConvertion", true) and canShowHead then--已开启君主替换(布施不推荐君主双亮)
 		if self.player:inHeadSkills("rende") or self.player:inHeadSkills("guidao")
-			or self.player:inHeadSkills("zhiheng") or self.player:inHeadSkills("jianxiong") then
+			or self.player:inHeadSkills("zhiheng") or self.player:inHeadSkills("jianxiong")
+			or self.player:inHeadSkills("xiangle") or self.player:inHeadSkills("fangzhu") then
 			if self.player:getPhase() == sgs.Player_RoundStart and self.player:getMark("Global_RoundCount") == 1 then
 				if canShowDeputy then
 					return "show_both_generals"
@@ -1914,10 +1917,8 @@ aozhan_skill.getTurnUseCard = function(self)
 	local suit = Peach:getSuitString()
 	local number = Peach:getNumberString()
 	local card_id = Peach:getEffectiveId()
-	local card_str = ("slash:aozhan[%s:%s]=%d&"):format(suit, number, card_id)
-	local slash = sgs.Card_Parse(card_str)
-	assert(slash)
-	return slash
+	local name = self.player:getMark("BattleRoyalPeachMode") == 2 and "analeptic" or "slash"
+	return sgs.Card_Parse(("%s:aozhan[%s:%s]=%d&"):format(name, suit, number, card_id))
 
 end
 
@@ -1927,6 +1928,12 @@ sgs.ai_view_as.aozhan = function(card, player, card_place, class_name)
 	local card_id = card:getEffectiveId()
 	if card_place == sgs.Player_PlaceHand or player:getHandPile():contains(card_id) then
 		if card:isKindOf("Peach") then
+			if player:getMark("BattleRoyalPeachMode") == 2 then
+				if class_name == "Analeptic" then
+					return ("analeptic:aozhan[%s:%s]=%d&"):format(suit, number, card_id)
+				end
+				return nil
+			end
 			if class_name == "Slash" then
 				return ("slash:aozhan[%s:%s]=%d&"):format(suit, number, card_id)
 			elseif class_name == "Jink" then
@@ -1953,6 +1960,7 @@ end
 sgs.ai_skill_use_func.CompanionCard= function(card, use, self)
 	--Global_room:writeToConsole("珠联璧合判断开始")
 	local card_str = ("@CompanionCard=.&_companion")
+	local room = self.player:getRoom()
 	local nofreindweak = true
 	for _, friend in ipairs(self.friends_noself) do
 		if self:isWeak(friend) then
@@ -1964,6 +1972,20 @@ sgs.ai_skill_use_func.CompanionCard= function(card, use, self)
 		use.card = sgs.Card_Parse(card_str)
 		return
 	end
+	if self.player:hasShownSkill("luayixing") and not self.player:hasFlag("CompanionUsed") then
+		local hasArmor = false
+		local hcards = self.player:getCards("h")
+		for _, c in sgs.qlist(hcards) do
+			if c:isKindOf("Armor") then
+				hasArmor = true
+			end
+		end
+		if self.player:getLostHp() > 0 and hasArmor then
+			room:setPlayerFlag(self.player, "CompanionUsed")
+			use.card = sgs.Card_Parse(card_str)
+			return
+		end
+	end
 --暂不考虑摸牌
 --[[如何获取当前或上一张杀的目标？可参考野心家标记补牌
 	情况1：能出杀，预测杀目标血量为1且无闪或手牌小于等于2
@@ -1972,7 +1994,11 @@ sgs.ai_skill_use_func.CompanionCard= function(card, use, self)
 end
 
 sgs.ai_skill_choice["companion"] = function(self, choices)
-	return "peach"
+	if self.player:isWounded() then
+		return "peach"
+	else
+		return "draw"
+	end
 end
 
 function sgs.ai_cardsview.companion(self, class_name, player, cards)
@@ -2022,7 +2048,7 @@ end
 
 sgs.ai_skill_use_func.HalfMaxHpCard= function(card, use, self)
 	--Global_room:writeToConsole("阴阳鱼摸牌判断开始")
-	if self.player:isKongcheng() and self:isWeak() and not self:needKongcheng() and self.player:getMark("@firstshow") < 1 then
+	if self.player:isKongcheng() and not self:needKongcheng() and self.player:getMark("@firstshow") < 1 then
 		use.card = card
 		return
 	end
@@ -2030,10 +2056,19 @@ sgs.ai_skill_use_func.HalfMaxHpCard= function(card, use, self)
 		use.card = card
 		return
 	end
+	----------
+	if self.player:getHandcardNum() < self.player:getMaxCards() and self.player:getMark("@firstshow") < 1 then
+		use.card = card
+		return
+	end
+	if self.player:hasSkills("jizhi|kuangcai|paoxiao|zhiheng|huoji|zaoyun") and #self.enemies > 0 then
+		use.card = card
+		return
+	end
 	--暂不考虑找进攻牌
 end
 
-sgs.ai_use_priority.HalfMaxHpCard = 0
+sgs.ai_use_priority.HalfMaxHpCard = 8.2
 
 --先驱标记
 local firstshow_skill = {}
@@ -2044,7 +2079,7 @@ firstshow_skill.getTurnUseCard = function(self, inclusive)
 	return sgs.Card_Parse("@FirstShowCard=.&")
 end
 
-sgs.ai_skill_use_func.FirstShowCard= function(card, use, self)
+sgs.ai_skill_use_func.FirstShowCard = function(card, use, self)
 	sgs.ai_use_priority.FirstShowCard = 0.1--挟天子之前
 	--Global_room:writeToConsole("先驱判断开始")
 	local target
@@ -2082,7 +2117,7 @@ sgs.ai_skill_use_func.FirstShowCard= function(card, use, self)
 		end
 	end
 
-	if (self.player:getHandcardNum() < 2 and self:slashIsAvailable())
+	if (self.player:getHandcardNum() < 2 and self:slashIsAvailable()) or (self.player:getHandcardNum() == 0)
 	or (math.min(self.player:getMaxCards(), 4) - self.player:getHandcardNum() > 2) then
 		for _,c in sgs.qlist(self.player:getHandcards()) do
 			local dummy_use = { isDummy = true }
