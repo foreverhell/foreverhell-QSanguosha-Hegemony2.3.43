@@ -33,6 +33,7 @@
 #include "json.h"
 #include "clientstruct.h"
 #include "roomthread.h"
+#include "banpair.h"
 #include "lua-wrapper.h"
 
 #include <lua.hpp>
@@ -1183,7 +1184,7 @@ QString Room::askForChoice(ServerPlayer *player, const QString &skill_name, cons
         }
     }
     if (!check)
-        answer = validChoices[0];
+        answer = validChoices.contains("cancel") ? QString("cancel") : validChoices.first();
 
     QVariant decisionData = QVariant::fromValue("skillChoice:" + skill_name + ":" + answer);
     thread->trigger(ChoiceMade, this, player, decisionData);
@@ -1870,8 +1871,8 @@ const Card *Room::askForUseCard(ServerPlayer *player, const QString &pattern, co
         bool success = doRequest(player, S_COMMAND_RESPONSE_CARD, ask_str, true);
         if (success) {
             const QVariant &clientReply = player->getClientReply();
-            isCardUsed = !clientReply.isNull();
-            if (isCardUsed && card_use.tryParse(clientReply, this))
+            isCardUsed = !clientReply.isNull() && card_use.tryParse(clientReply, this);
+            if (isCardUsed)
                 card_use.from = player;
         }
     }
@@ -3425,6 +3426,8 @@ void Room::chooseGenerals(QList<ServerPlayer *> &to_assign, bool has_assign, boo
         const QVariant &generalName = player->getClientReply();
         if (!player->m_isClientResponseReady || !JsonUtils::isString(generalName)) {
             QStringList default_generals = _chooseDefaultGenerals(player);
+            if (default_generals.size() != 2)
+                gameOver(".");
             _setPlayerGeneral(player, default_generals.first(), true);
             _setPlayerGeneral(player, default_generals.last(), false);
         } else {
@@ -3432,10 +3435,13 @@ void Room::chooseGenerals(QList<ServerPlayer *> &to_assign, bool has_assign, boo
             const General *head = generals.length() == 2 ? Sanguosha->getGeneral(generals.first()) : NULL;
             const General *deputy = generals.length() == 2 ? Sanguosha->getGeneral(generals.last()) : NULL;
             if (!head || !deputy || (!is_scenario && !Config.FreeChoose
-                && (head == deputy || deputy->isLord() || head->sharedKingdom(deputy).isEmpty()))
+                && (head == deputy || deputy->isLord() || head->sharedKingdom(deputy).isEmpty()
+                    || BanPair::isBanned(generals.first(), generals.last())))
                 || !_setPlayerGeneral(player, generals.first(), true)
                 || !_setPlayerGeneral(player, generals.last(), false)) {
                 QStringList default_generals = _chooseDefaultGenerals(player);
+                if (default_generals.size() != 2)
+                    gameOver(".");
                 _setPlayerGeneral(player, default_generals.first(), true);
                 _setPlayerGeneral(player, default_generals.last(), false);
             }
@@ -3556,7 +3562,13 @@ void Room::run()
         }
         startGame();
     } else {
-        chooseGenerals(m_players);
+        try {
+            chooseGenerals(m_players);
+        } catch (TriggerEvent event) {
+            if (event == GameFinished)
+                return;
+            throw;
+        }
         startGame();
     }
 }
@@ -3659,10 +3671,9 @@ int Room::getCardFromPile(const QString &card_pattern)
 
 QStringList Room::_chooseDefaultGenerals(ServerPlayer *player) const
 {
-    Q_ASSERT(!player->getSelected().isEmpty());
     QStringList generals = m_generalSelector->selectGenerals(player, player->getSelected());
-
-    Q_ASSERT(!generals.isEmpty());
+    if (generals.isEmpty())
+        qWarning("No legal general pair for %s", qPrintable(player->objectName()));
     return generals;
 }
 
@@ -3829,11 +3840,11 @@ void Room::resume(ServerPlayer *player, const QVariant &)
 
 void Room::processClientReply(ServerPlayer *player, const Packet &packet)
 {
+    if (!player)
+        return;
     player->acquireLock(ServerPlayer::SEMA_MUTEX);
     bool success = false;
-    if (player == NULL)
-        emit room_message(tr("Unable to parse player"));
-    else if (!player->m_isWaitingReply || player->m_isClientResponseReady)
+    if (!player->m_isWaitingReply || player->m_isClientResponseReady)
         emit room_message(tr("Server is not waiting for reply from %1").arg(player->objectName()));
     else if (packet.getCommandType() != player->m_expectedReplyCommand)
         emit room_message(tr("Reply command should be %1 instead of %2")
@@ -4784,9 +4795,11 @@ void Room::moveCardsAtomic(CardsMoveStruct cards_move, bool forceMoveVisible)
 void Room::moveCardsAtomic(QList<CardsMoveStruct> cards_moves, bool forceMoveVisible)
 {
     cards_moves = _breakDownCardMoves(cards_moves);
-    QList<bool> is_open_piles;
-    foreach (CardsMoveStruct cards_move, cards_moves)
-        is_open_piles << cards_move.is_open_pile;
+    QSet<int> openPileCards;
+    foreach (const CardsMoveStruct &move, cards_moves) {
+        if (move.is_open_pile)
+            openPileCards.unite(QSet<int>::fromList(move.card_ids));
+    }
 
     QList<CardsMoveOneTimeStruct> moveOneTimes = _mergeMoves(cards_moves);
     foreach (ServerPlayer *player, getAllPlayers()) {
@@ -4804,14 +4817,10 @@ void Room::moveCardsAtomic(QList<CardsMoveStruct> cards_moves, bool forceMoveVis
         }
     }
     cards_moves = _separateMoves(moveOneTimes);
-    QList<CardsMoveStruct> all_sub_moves;
-    for (int i = 0; i < cards_moves.size(); i++) {
-        CardsMoveStruct move = cards_moves[i];
-        if (i < is_open_piles.length())
-          move.is_open_pile = is_open_piles[i];
-        all_sub_moves.append(move);
+    for (CardsMoveStruct &move : cards_moves) {
+        move.is_open_pile = std::all_of(move.card_ids.constBegin(), move.card_ids.constEnd(),
+            [&openPileCards](int id) { return openPileCards.contains(id); });
     }
-    cards_moves = all_sub_moves;
 
     notifyMoveCards(true, cards_moves, forceMoveVisible);
     // First, process remove card
@@ -4912,8 +4921,9 @@ QList<CardsMoveStruct> Room::_breakDownCardMoves(QList<CardsMoveStruct> &cards_m
         QMap<_MoveSourceClassifier, QList<int> > moveMap;
         // reassemble move sources
         for (int j = 0; j < move.card_ids.size(); j++) {
-            _fillMoveInfo(move, j);
-            _MoveSourceClassifier classifier(move);
+            CardsMoveStruct cardMove = move;
+            _fillMoveInfo(cardMove, j);
+            _MoveSourceClassifier classifier(cardMove);
             moveMap[classifier].append(move.card_ids[j]);
         }
         foreach (const _MoveSourceClassifier &cls, moveMap.keys()) {
@@ -5611,7 +5621,7 @@ void Room::activate(ServerPlayer *player, CardUseStruct &card_use)
         card_use.from = player;
         if (!card_use.tryParse(clientReply, this)) {
             JsonArray use = clientReply.value<JsonArray>();
-            emit room_message(tr("Card cannot be parsed:\n %1").arg(use[0].toString()));
+            emit room_message(tr("Card cannot be parsed:\n %1").arg(use.value(0).toString()));
             return;
         }
     }
@@ -5881,10 +5891,23 @@ bool Room::askForDiscard(ServerPlayer *player, const QString &reason, int discar
 
         bool success = doRequest(player, S_COMMAND_DISCARD_CARD, ask_str, true);
 
-        //@todo: also check if the player does have that card!!!
         JsonArray clientReply = player->getClientReply().value<JsonArray>();
-        if (!success || ((int)clientReply.size() > discard_num || (int)clientReply.size() < min_num)
-            || !JsonUtils::tryParse(clientReply, to_discard)) {
+        bool valid = success && clientReply.size() <= discard_num && clientReply.size() >= min_num
+            && JsonUtils::tryParse(clientReply, to_discard);
+        if (valid) {
+            QSet<int> legalIds;
+            foreach (const Card *card, player->getCards(include_equip ? "he" : "h")) {
+                if (!player->isJilei(card))
+                    legalIds.insert(card->getId());
+            }
+            foreach (int id, to_discard) {
+                if (!legalIds.remove(id)) {
+                    valid = false;
+                    break;
+                }
+            }
+        }
+        if (!valid) {
             if (optional) return false;
             // time is up, and the server choose the cards to discard
             to_discard = player->forceToDiscard(discard_num, include_equip);

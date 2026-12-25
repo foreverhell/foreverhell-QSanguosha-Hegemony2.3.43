@@ -312,13 +312,21 @@ bool CardUseStruct::tryParse(const QVariant &usage, Room *room)
     if (use.size() < 2 || !JsonUtils::isString(use[0]) || !use[1].canConvert<JsonArray>())
         return false;
 
-    card = Card::Parse(use[0].toString());
     JsonArray targets = use[1].value<JsonArray>();
+    QList<ServerPlayer *> parsedTargets;
 
     foreach (const QVariant &target, targets) {
         if (!JsonUtils::isString(target)) return false;
-        this->to << room->findChild<ServerPlayer *>(target.toString());
+        ServerPlayer *player = room->findChild<ServerPlayer *>(target.toString());
+        if (!player || parsedTargets.contains(player))
+            return false;
+        parsedTargets << player;
     }
+    const Card *parsedCard = Card::Parse(use[0].toString());
+    if (!parsedCard)
+        return false;
+    card = parsedCard;
+    to = parsedTargets;
     return true;
 }
 

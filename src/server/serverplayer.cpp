@@ -1184,6 +1184,8 @@ void ServerPlayer::marshal(ServerPlayer *player) const
     room->notifyProperty(player, this, "hp");
     room->notifyProperty(player, this, "general1_showed");
     room->notifyProperty(player, this, "general2_showed");
+    if (this == player || hasShownOneGeneral())
+        room->notifyProperty(player, this, "kingdom");
 
     if (this == player || hasShownGeneral1())
         room->notifyProperty(player, this, "head_skin_id");
@@ -1250,8 +1252,12 @@ void ServerPlayer::marshal(ServerPlayer *player) const
 
     if (!getJudgingAreaID().isEmpty()) {
         CardsMoveStruct move;
-        foreach(int card_id, getJudgingAreaID())
+        foreach (int card_id, getJudgingAreaID()) {
             move.card_ids << card_id;
+            const Card *card = room->getCard(card_id);
+            if (card && card->isModified())
+                room->notifyUpdateCard(player, card_id, card);
+        }
         move.from_place = DrawPile;
         move.to_player_name = objectName();
         move.to_place = PlaceDelayedTrick;
@@ -1284,14 +1290,14 @@ void ServerPlayer::marshal(ServerPlayer *player) const
         }
     }
 
-    if (!getActualGeneral1Name().isEmpty()) {                       //for actualGeneral
+    if ((this == player || hasShownGeneral1()) && !getActualGeneral1Name().isEmpty()) {
         JsonArray args;
         args << objectName();
         args << getActualGeneral1Name();
         args << true;
         room->doNotify(player, QSanProtocol::S_COMMAND_SET_ACTULGENERAL, args);
     }
-    if (!getActualGeneral2Name().isEmpty()) {
+    if ((this == player || hasShownGeneral2()) && !getActualGeneral2Name().isEmpty()) {
         JsonArray args;
         args << objectName();
         args << getActualGeneral2Name();
@@ -1906,6 +1912,9 @@ bool ServerPlayer::askForGeneralShow(bool head, bool deputy, bool all, bool refu
         showGeneral(false, false, false);
         shows << "d";
     }
+
+    if (shows.isEmpty())
+        return false;
 
     LogMessage log;
     log.type = "#BasaraReveal";

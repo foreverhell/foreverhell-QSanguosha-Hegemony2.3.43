@@ -478,10 +478,14 @@ QString QSanRoomSkin::getPlayerAudioEffectPath(const QString &eventName, const Q
                 bool head = postion == "left";
                 general = head ? player->getActualGeneral1Name() : player->getActualGeneral2Name();
                 skinId = head ? player->getHeadSkinId() : player->getDeputySkinId();
-            } else if ((player->inHeadSkills(eventName) || player->getActualGeneral1()->hasSkill(eventName)) && player->canShowGeneral("h")) {
+            } else if ((player->inHeadSkills(eventName)
+                || (player->getActualGeneral1() && player->getActualGeneral1()->hasSkill(eventName)))
+                && player->canShowGeneral("h")) {
                 general = player->getActualGeneral1Name();
                 skinId = player->getHeadSkinId();
-            } else if ((player->inDeputySkills(eventName) || player->getActualGeneral2()->hasSkill(eventName)) && player->canShowGeneral("d")) {
+            } else if ((player->inDeputySkills(eventName)
+                || (player->getActualGeneral2() && player->getActualGeneral2()->hasSkill(eventName)))
+                && player->canShowGeneral("d")) {
                 general = player->getActualGeneral2Name();
                 skinId = player->getDeputySkinId();
             }

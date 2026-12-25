@@ -39,6 +39,7 @@ struct LogMessage;
 #include <QStack>
 #include <QWaitCondition>
 #include <QThread>
+#include <tuple>
 
 typedef QMap<const ServerPlayer *, QStringList> SPlayerDataMap;
 
@@ -493,8 +494,8 @@ private:
         }
         inline bool operator <(const _MoveSourceClassifier &other) const
         {
-            return m_from < other.m_from || m_from_place < other.m_from_place
-                || m_from_pile_name < other.m_from_pile_name || m_from_player_name < other.m_from_player_name;
+            return std::make_tuple(m_from_player_name, m_from_place, m_from_pile_name)
+                < std::make_tuple(other.m_from_player_name, other.m_from_place, other.m_from_pile_name);
         }
         Player *m_from;
         Player::Place m_from_place;
@@ -522,8 +523,10 @@ private:
         }
         inline bool operator < (const _MoveMergeClassifier &other) const
         {
-            return m_from < other.m_from || m_to < other.m_to
-                || m_to_place < other.m_to_place || m_to_pile_name < other.m_to_pile_name;
+            return std::make_tuple(m_from ? m_from->objectName() : QString(),
+                       m_to ? m_to->objectName() : QString(), m_to_place, m_to_pile_name)
+                < std::make_tuple(other.m_from ? other.m_from->objectName() : QString(),
+                       other.m_to ? other.m_to->objectName() : QString(), other.m_to_place, other.m_to_pile_name);
         }
         Player *m_from;
         Player *m_to;

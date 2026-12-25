@@ -60,7 +60,9 @@ QStringList GeneralSelector::selectGenerals(ServerPlayer *player, const QStringL
     if (m_privatePairValueTable[player].isEmpty())
         calculatePairValues(player, generals);
 
-    QHash<QString, int> my_hash = m_privatePairValueTable[player];
+    const QHash<QString, int> my_hash = m_privatePairValueTable.value(player);
+    if (my_hash.isEmpty())
+        return QStringList();
 
     int max_score = my_hash.values().first();
     QString best_pair = my_hash.keys().first();
@@ -207,21 +209,20 @@ void GeneralSelector::calculateDeputyValue(const ServerPlayer *player, const QSt
     QStringList candidates = _candidates;
     foreach (const QString &candidate, _candidates) {
         if (BanPair::isBanned(first, candidate)) {
-            m_privatePairValueTable[player][QString("%1+%2").arg(first, candidate)] = -100;
             candidates.removeOne(candidate);
         }
     }
     foreach (const QString &second, candidates) {
         if (first == second) continue;
+        const General *general1 = Sanguosha->getGeneral(first);
+        const General *general2 = Sanguosha->getGeneral(second);
+        if (!general1 || !general2 || general2->isLord()) continue;
+        const QString kingdom = general1->sharedKingdom(general2);
+        if (kingdom.isEmpty()) continue;
         QString key = QString("%1+%2").arg(first, second);
         if (m_pairTable.contains(key))
             m_privatePairValueTable[player][key] = m_pairTable.value(key);
         else {
-            const General *general1 = Sanguosha->getGeneral(first);
-            const General *general2 = Sanguosha->getGeneral(second);
-            Q_ASSERT(general1 && general2);
-            QString kingdom = general1->sharedKingdom(general2);
-            if (kingdom.isEmpty() || general2->isLord()) continue;
             const int general2_value = m_singleGeneralTable.value(second, 0);
             int v = m_singleGeneralTable.value(first, 0) + general2_value;
 
