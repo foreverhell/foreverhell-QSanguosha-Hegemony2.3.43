@@ -620,6 +620,10 @@ void Player::setEquip(WrappedCard *equip)
 {
     const EquipCard *card = qobject_cast<const EquipCard *>(equip->getRealCard());
     Q_ASSERT(card != NULL);
+    if (card->isKindOf("SixDragons")) {
+        defensive_horse = offensive_horse = equip;
+        return;
+    }
     switch (card->location()) {
         case EquipCard::WeaponLocation: weapon = equip; break;
         case EquipCard::ArmorLocation: armor = equip; break;
@@ -633,6 +637,11 @@ void Player::removeEquip(WrappedCard *equip)
 {
     const EquipCard *card = qobject_cast<const EquipCard *>(Sanguosha->getEngineCard(equip->getId()));
     Q_ASSERT(card != NULL);
+    if (card->isKindOf("SixDragons")) {
+        if (defensive_horse == equip) defensive_horse = NULL;
+        if (offensive_horse == equip) offensive_horse = NULL;
+        return;
+    }
     switch (card->location()) {
         case EquipCard::WeaponLocation: weapon = NULL; break;
         case EquipCard::ArmorLocation: armor = NULL; break;
@@ -703,7 +712,7 @@ QList<const Card *> Player::getEquips() const
         equips << armor;
     if (defensive_horse)
         equips << defensive_horse;
-    if (offensive_horse)
+    if (offensive_horse && offensive_horse != defensive_horse)
         equips << offensive_horse;
     if (treasure)
         equips << treasure;
@@ -1136,7 +1145,7 @@ int Player::getCardCount(bool include_equip) const
         if (weapon != NULL) count++;
         if (armor != NULL) count++;
         if (defensive_horse != NULL) count++;
-        if (offensive_horse != NULL) count++;
+        if (offensive_horse != NULL && offensive_horse != defensive_horse) count++;
         if (treasure != NULL) count++;
     }
     return count;

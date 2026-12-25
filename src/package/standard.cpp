@@ -71,9 +71,15 @@ Card::CardType EquipCard::getTypeId() const
     return TypeEquip;
 }
 
+bool EquipCard::isBlockedBySixDragons(const Player *player) const
+{
+    const Card *mount = player->getDefensiveHorse();
+    return isKindOf("Horse") && !isKindOf("SixDragons") && mount && mount->isKindOf("SixDragons");
+}
+
 bool EquipCard::isAvailable(const Player *player) const
 {
-    return !player->isProhibited(player, this) && Card::isAvailable(player);
+    return !isBlockedBySixDragons(player) && !player->isProhibited(player, this) && Card::isAvailable(player);
 }
 
 void EquipCard::onUse(Room *room, const CardUseStruct &card_use) const
@@ -90,32 +96,26 @@ void EquipCard::onUse(Room *room, const CardUseStruct &card_use) const
 void EquipCard::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const
 {
     if (room->getCardPlace(getEffectiveId()) != Player::PlaceTable) return;
-    if (targets.isEmpty()) {
+    if (targets.isEmpty() || isBlockedBySixDragons(targets.first())) {
         CardMoveReason reason(CardMoveReason::S_REASON_USE, source->objectName(), QString(), this->getSkillName(), QString());
         room->moveCardTo(this, source, NULL, Player::DiscardPile, reason, true);
         return;
     }
 
-    int equipped_id = Card::S_UNKNOWN_CARD_ID;
     ServerPlayer *target = targets.first();
-    if (target->getEquip(location()))
-        equipped_id = target->getEquip(location())->getEffectiveId();
-
     QList<CardsMoveStruct> exchangeMove;
-    CardsMoveStruct move1(getEffectiveId(), target, Player::PlaceEquip,
+    exchangeMove << CardsMoveStruct(getEffectiveId(), target, Player::PlaceEquip,
         CardMoveReason(CardMoveReason::S_REASON_USE, target->objectName()));
-    exchangeMove.push_back(move1);
-    if (equipped_id != Card::S_UNKNOWN_CARD_ID) {
-        CardsMoveStruct move2(equipped_id, NULL, Player::DiscardPile,
-            CardMoveReason(CardMoveReason::S_REASON_CHANGE_EQUIP, target->objectName()));
-        exchangeMove.push_back(move2);
-    }
-    if (isKindOf("SixDragons") && target->getOffensiveHorse()) {
-        exchangeMove << CardsMoveStruct(target->getOffensiveHorse()->getId(), NULL, Player::DiscardPile,
-            CardMoveReason(CardMoveReason::S_REASON_CHANGE_EQUIP, target->objectName()));
-    } else if (location() == OffensiveHorseLocation && target->getDefensiveHorse()
-        && target->getDefensiveHorse()->isKindOf("SixDragons")) {
-        exchangeMove << CardsMoveStruct(target->getDefensiveHorse()->getId(), NULL, Player::DiscardPile,
+
+    QList<const EquipCard *> replaced;
+    replaced << target->getEquip(location());
+    if (isKindOf("SixDragons"))
+        replaced << target->getEquip(OffensiveHorseLocation);
+    QSet<int> replaced_ids;
+    foreach (const EquipCard *equip, replaced) {
+        if (!equip || replaced_ids.contains(equip->getEffectiveId())) continue;
+        replaced_ids.insert(equip->getEffectiveId());
+        exchangeMove << CardsMoveStruct(equip->getEffectiveId(), NULL, Player::DiscardPile,
             CardMoveReason(CardMoveReason::S_REASON_CHANGE_EQUIP, target->objectName()));
     }
     LogMessage log;

@@ -278,7 +278,8 @@ public:
             && damage.to->getMark("Equips_of_Others_Nullified_to_You") == 0) {
             if (damage.to->getDefensiveHorse() && damage.from->canDiscard(damage.to, damage.to->getDefensiveHorse()->getEffectiveId()))
                 horses << "dhorse";
-            if (damage.to->getOffensiveHorse() && damage.from->canDiscard(damage.to, damage.to->getOffensiveHorse()->getEffectiveId()))
+            if (damage.to->getOffensiveHorse() && damage.to->getOffensiveHorse() != damage.to->getDefensiveHorse()
+                && damage.from->canDiscard(damage.to, damage.to->getOffensiveHorse()->getEffectiveId()))
                 horses << "ohorse";
 
             if (horses.isEmpty())
@@ -787,11 +788,8 @@ public:
         const Horse *horse = NULL;
         if (from->getOffensiveHorse() && from->getMark("Equips_Nullified_to_Yourself") == 0) {
             horse = qobject_cast<const Horse *>(from->getOffensiveHorse()->getRealCard());
-            if (horse) correct += horse->getCorrect();
+            if (horse) correct += horse->isKindOf("SixDragons") ? -1 : horse->getCorrect();
         }
-        if (from->getDefensiveHorse() && from->getDefensiveHorse()->isKindOf("SixDragons")
-            && from->getMark("Equips_Nullified_to_Yourself") == 0)
-            --correct;
         if (to->getDefensiveHorse() && to->getMark("Equips_Nullified_to_Yourself") == 0) {
             horse = qobject_cast<const Horse *>(to->getDefensiveHorse()->getRealCard());
             if (horse) correct += horse->getCorrect();

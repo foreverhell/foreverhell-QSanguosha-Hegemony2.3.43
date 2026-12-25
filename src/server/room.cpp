@@ -3916,6 +3916,10 @@ bool Room::useCard(const CardUseStruct &use, bool add_history)
         && (!card->canRecast() || card_use.from->isCardLimited(card, Card::MethodRecast)))
         return false;
 
+    const EquipCard *equip = qobject_cast<const EquipCard *>(card->getRealCard());
+    if (equip && equip->isBlockedBySixDragons(card_use.to.isEmpty() ? card_use.from : card_use.to.first()))
+        return false;
+
     QString key;
     if (card->inherits("LuaSkillCard"))
         key = "#" + card->objectName();
@@ -4798,6 +4802,31 @@ QList<CardsMoveStruct> Room::_separateMoves(QList<CardsMoveOneTimeStruct> moveOn
     return card_moves;
 }
 
+static void removeBlockedMountMoves(QList<CardsMoveStruct> &moves)
+{
+    QSet<int> departing_six_dragons;
+    foreach (const CardsMoveStruct &move, moves) {
+        if (move.from_place != Player::PlaceEquip || !move.from
+            || (move.to == move.from && move.to_place == Player::PlaceEquip))
+            continue;
+        const Card *mount = move.from->getDefensiveHorse();
+        if (mount && mount->isKindOf("SixDragons") && move.card_ids.contains(mount->getId()))
+            departing_six_dragons.insert(mount->getId());
+    }
+    for (CardsMoveStruct &move : moves) {
+        if (move.to_place != Player::PlaceEquip || !move.to) continue;
+        const Card *mount = move.to->getDefensiveHorse();
+        if (!mount || departing_six_dragons.contains(mount->getId())) continue;
+        for (int i = move.card_ids.size() - 1; i >= 0; --i) {
+            const EquipCard *equip = qobject_cast<const EquipCard *>(Sanguosha->getCard(move.card_ids.at(i))->getRealCard());
+            if (equip && equip->isBlockedBySixDragons(move.to))
+                move.card_ids.removeAt(i);
+        }
+    }
+    moves.erase(std::remove_if(moves.begin(), moves.end(),
+        [](const CardsMoveStruct &move) { return move.card_ids.isEmpty(); }), moves.end());
+}
+
 void Room::moveCardsAtomic(CardsMoveStruct cards_move, bool forceMoveVisible)
 {
     QList<CardsMoveStruct> cards_moves;
@@ -4831,6 +4860,11 @@ void Room::moveCardsAtomic(QList<CardsMoveStruct> cards_moves, bool forceMoveVis
         }
     }
     cards_moves = _separateMoves(moveOneTimes);
+    removeBlockedMountMoves(cards_moves);
+    if (cards_moves.isEmpty()) {
+        resolution.finish();
+        return;
+    }
     for (CardsMoveStruct &move : cards_moves) {
         move.is_open_pile = std::all_of(move.card_ids.constBegin(), move.card_ids.constEnd(),
             [&openPileCards](int id) { return openPileCards.contains(id); });
@@ -4963,6 +4997,8 @@ void Room::moveCards(QList<CardsMoveStruct> cards_moves, bool forceMoveVisible, 
 void Room::_moveCards(QList<CardsMoveStruct> cards_moves, bool forceMoveVisible, bool enforceOrigin)
 {
     RoomThread::RevealResolution resolution(thread);
+    removeBlockedMountMoves(cards_moves);
+    if (cards_moves.isEmpty()) return;
     // First, process remove card
 
     QList<CardsMoveOneTimeStruct> moveOneTimes = _mergeMoves(cards_moves);

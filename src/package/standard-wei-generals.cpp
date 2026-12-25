@@ -1653,9 +1653,9 @@ public:
             const int id = availableSixDragons(room, owner);
             if (id >= 0) {
                 QList<CardsMoveStruct> moves;
-                const QList<const Card *> horses{owner->getOffensiveHorse(), owner->getDefensiveHorse()};
+                const QList<const Card *> horses = owner->getEquips();
                 foreach (const Card *horse, horses) {
-                    if (horse) moves << CardsMoveStruct(horse->getId(), NULL, Player::DiscardPile,
+                    if (horse->isKindOf("Horse")) moves << CardsMoveStruct(horse->getId(), NULL, Player::DiscardPile,
                         CardMoveReason(CardMoveReason::S_REASON_CHANGE_EQUIP, owner->objectName(), objectName(), QString()));
                 }
                 moves << CardsMoveStruct(id, owner, Player::PlaceEquip,
@@ -1670,9 +1670,9 @@ public:
             QList<ServerPlayer *> players{owner, player};
             for (int i = 0; i < players.length(); ++i) {
                 ServerPlayer *from = players.at(i), *to = players.at(1 - i);
-                const QList<const Card *> horses{from->getOffensiveHorse(), from->getDefensiveHorse()};
+                const QList<const Card *> horses = from->getEquips();
                 foreach (const Card *horse, horses) {
-                    if (horse) moves << CardsMoveStruct(horse->getId(), to, Player::PlaceEquip,
+                    if (horse->isKindOf("Horse")) moves << CardsMoveStruct(horse->getId(), to, Player::PlaceEquip,
                         CardMoveReason(CardMoveReason::S_REASON_SWAP, from->objectName(), to->objectName(), objectName(), QString()));
                 }
             }
