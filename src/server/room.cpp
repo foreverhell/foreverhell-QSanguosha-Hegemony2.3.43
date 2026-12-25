@@ -5748,6 +5748,11 @@ void Room::updateCardsOnLose(const CardsMoveStruct &move)
 {
     for (int i = 0; i < move.card_ids.size(); i++) {
         WrappedCard *card = qobject_cast<WrappedCard *>(getCard(move.card_ids[i]));
+        if (card->tag.take("FilterHandTransferable").toBool()) {
+            card->setTransferable(false);
+            if (move.from)
+                notifyUpdateCard(qobject_cast<ServerPlayer *>(move.from), card->getId(), card);
+        }
         if (card->isModified()) {
             if (move.to_place == Player::DiscardPile) {
                 resetCard(move.card_ids[i]);
@@ -6000,6 +6005,7 @@ void Room::filterCards(ServerPlayer *player, QList<const Card *> cards, bool ref
             WrappedCard *card = qobject_cast<WrappedCard *>(getCard(cards[i]->getId()));
             if (card->isModified()) {
                 int cardId = card->getId();
+                card->tag.remove("FilterHandTransferable");
                 resetCard(cardId);
                 if (getCardPlace(cardId) != Player::PlaceHand)
                     broadcastResetCard(m_players, cardId);
@@ -6052,8 +6058,12 @@ void Room::filterCards(ServerPlayer *player, QList<const Card *> cards, bool ref
                 Q_ASSERT(skill);
                 if (skill->viewFilter(cards[i], player)) {
                     const LuaFilterSkill *lua_filter = qobject_cast<const LuaFilterSkill *>(skill);
+                    const bool was_transferable = cards[i]->isTransferable();
                     const Card *filtered = lua_filter ? lua_filter->viewAs(cards[i], player) : skill->viewAs(card);
                     if (!filtered) continue;
+                    if (!was_transferable && filtered->isTransferable()
+                        && getCardPlace(filtered->getEffectiveId()) == Player::PlaceHand)
+                        Sanguosha->getWrappedCard(filtered->getEffectiveId())->tag["FilterHandTransferable"] = true;
                     cards[i] = filtered;
                     converged = false;
                     cardChanged[i] = true;

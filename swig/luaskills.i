@@ -18,11 +18,13 @@
   Mogara
 *********************************************************************/
 
+%apply SWIGTYPE *DISOWN { ViewAsSkill *adopted_view_as_skill, LuaTriggerSkill *adopted_rule };
+
 class LuaTriggerSkill: public TriggerSkill {
 public:
     LuaTriggerSkill(const char *name, Frequency frequency, const char *limit_mark);
     void addEvent(TriggerEvent triggerEvent);
-    void setViewAsSkill(ViewAsSkill *view_as_skill);
+    void setViewAsSkill(ViewAsSkill *adopted_view_as_skill);
     void setGlobal(bool global);
     void setCanPreshow(bool preshow);
     void setGuhuoType(const char *type);
@@ -59,7 +61,7 @@ class LuaBattleArraySkill: public BattleArraySkill {
 public:
     LuaBattleArraySkill(const char *name, Frequency frequency, const char *limit_mark, HegemonyMode::ArrayType array_type);
     void addEvent(TriggerEvent triggerEvent);
-    void setViewAsSkill(ViewAsSkill *view_as_skill);
+    void setViewAsSkill(ViewAsSkill *adopted_view_as_skill);
 
     virtual int getPriority() const;
 
@@ -427,7 +429,7 @@ class LuaScenario : public Scenario
 public:
     LuaScenario(const char *name);
 
-    void setRule(LuaTriggerSkill *rule);
+    void setRule(LuaTriggerSkill *adopted_rule);
     
     bool exposeRoles() const;
     int getPlayerCount() const;

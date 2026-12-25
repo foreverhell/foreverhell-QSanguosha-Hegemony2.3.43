@@ -27,6 +27,7 @@ Bin/
 *.opensdf
 /extensions/*
 !/extensions/Xmode.lua
+!/extensions/dual_red_transfer.lua
 *~
 *.kdev4
 .cproject

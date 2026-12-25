@@ -390,6 +390,7 @@ LuaSceneRule::LuaSceneRule(LuaScenario *parent, TriggerSkill *t)
     :ScenarioRule(parent)
 {
     this->origin = t;
+    t->setParent(this);
     events.append(origin->getTriggerEvents());
 }
 

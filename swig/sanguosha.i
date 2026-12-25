@@ -70,6 +70,13 @@ public:
     void deleteLater();
 };
 
+// Packages own their generals, and generals own the skills added to them.
+%typemap(out) General * {
+    SWIG_NewPointerObj(L, $1, $descriptor, ($1 && !$1->parent()) ? $owner : 0);
+    SWIG_arg++;
+}
+%apply SWIGTYPE *DISOWN { Skill *adopted_skill };
+
 class General: public QObject {
 public:
     explicit General(Package *package, const char *name, const char *kingdom, int double_max_hp = 4, bool male = true, bool hidden = false, bool never_shown = false);
@@ -97,7 +104,7 @@ public:
     Gender getGender() const;
     void setGender(Gender gender);
 
-    void addSkill(Skill *skill);
+    void addSkill(Skill *adopted_skill);
     void addSkill(const char *skill_name);
     bool hasSkill(const char *skill_name) const;
     QList<const Skill *> getSkillList(bool relate_to_place = false, bool head_only = true) const;
@@ -1252,6 +1259,15 @@ public:
     void insertConvertPairs(const char *from, const char *to);
 };
 
+// Duplicate packages keep their Lua owner. Only packages registered with the
+// engine acquire a QObject parent and transfer ownership.
+%typemap(argout) Package *registered_package, Scenario *registered_scenario {
+    if ($1 && $1->parent()) {
+        void *registered = NULL;
+        SWIG_ConvertPtr(L, $input, &registered, $descriptor, SWIG_POINTER_DISOWN);
+    }
+}
+
 class Engine: public QObject {
 public:
     Engine();
@@ -1261,7 +1277,7 @@ public:
     QString translate(const char *toTranslate) const;
     QString translate(const char *toTranslate, const char *defaultValue) const;
 
-    void addPackage(Package *package);
+    void addPackage(Package *registered_package);
     void addBanPackage(const char *package_name);
     QStringList getBanPackages() const;
     Card *cloneCard(const Card *card) const;
@@ -1288,7 +1304,7 @@ public:
     const Skill *getMainSkill(const char *skill_name) const;
 
     QStringList getModScenarioNames() const;
-    void addScenario(Scenario *scenario);
+    void addScenario(Scenario *registered_scenario);
     const Scenario *getScenario(const char *name) const;
     void addPackage(const char *name);
 

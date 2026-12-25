@@ -41,6 +41,7 @@ public:
     inline void setViewAsSkill(ViewAsSkill *view_as_skill)
     {
         this->view_as_skill = view_as_skill;
+        if (view_as_skill) view_as_skill->setParent(this);
     }
     inline void setGlobal(bool global)
     {
@@ -89,6 +90,7 @@ public:
     inline void setViewAsSkill(ViewAsSkill *view_as_skill)
     {
         this->view_as_skill = view_as_skill;
+        if (view_as_skill) view_as_skill->setParent(this);
     }
 
     virtual int getPriority() const;
