@@ -144,6 +144,9 @@ bool IQSanComponentSkin::QSanSimpleTextFont::tryParse(const QVariant &args)
 {
     JsonArray arg = args.value<JsonArray>();
     if (arg.size() < 4) return false;
+    const bool scalarSize = JsonUtils::isNumber(arg[1]);
+    const JsonArray dimensions = arg[1].value<JsonArray>();
+    if (!scalarSize && dimensions.size() < 3) return false;
     m_vertical = false;
     QString fontPath = arg[0].toString();
     if (fontPath.startsWith("@")) {
@@ -156,16 +159,15 @@ bool IQSanComponentSkin::QSanSimpleTextFont::tryParse(const QVariant &args)
         m_fontFace = QSanUiUtils::QSanFreeTypeFont::loadFont(fontPath);
         _m_fontBank[fontPath] = m_fontFace;
     }
-    if (JsonUtils::isNumber(arg[1])) {
+    if (scalarSize) {
         int size = arg[1].toInt();
         m_fontSize.setWidth(size);
         m_fontSize.setHeight(size);
         m_spacing = 0;
     } else {
-        JsonArray arg1 = arg[1].value<JsonArray>();
-        m_fontSize.setWidth(arg1[0].toInt());
-        m_fontSize.setHeight(arg1[1].toInt());
-        m_spacing = arg1[2].toInt();
+        m_fontSize.setWidth(dimensions[0].toInt());
+        m_fontSize.setHeight(dimensions[1].toInt());
+        m_spacing = dimensions[2].toInt();
     }
     m_weight = arg[2].toInt();
     JsonUtils::tryParse(arg[3], m_color);
@@ -176,13 +178,14 @@ bool IQSanComponentSkin::QSanShadowTextFont::tryParse(const QVariant &arg)
 {
     JsonArray args = arg.value<JsonArray>();
     if (args.size() < 4) return false;
+    const JsonArray color = args.size() >= 8 ? args[7].value<JsonArray>() : JsonArray();
+    if (args.size() >= 8 && color.size() < 4) return false;
     if (!QSanSimpleTextFont::tryParse(arg)) return false;
     if (args.size() >= 8) {
         m_shadowRadius = args[4].toInt();
         m_shadowDecadeFactor = args[5].toDouble();
         JsonUtils::tryParse(args[6], m_shadowOffset);
 
-        JsonArray color = args[7].value<JsonArray>();
         m_shadowColor = QColor(color[0].toInt(), color[1].toInt(), color[2].toInt(), color[3].toInt());
     } else {
         m_shadowRadius = -1;
