@@ -25,6 +25,24 @@
 #include "client.h"
 #include "engine.h"
 
+SixDragons::SixDragons(Card::Suit suit, int number)
+    : Horse(suit, number, 1)
+{
+    setObjectName("SixDragons");
+}
+
+QString SixDragons::getSubtype() const
+{
+    return "defensive_horse";
+}
+
+PowerEquipPackage::PowerEquipPackage() : Package("power_equip", CardPack)
+{
+    (new SixDragons)->setParent(this);
+}
+
+ADD_PACKAGE(PowerEquip)
+
 Crossbow::Crossbow(Suit suit, int number)
     : Weapon(suit, number, 1)
 {
@@ -771,6 +789,9 @@ public:
             horse = qobject_cast<const Horse *>(from->getOffensiveHorse()->getRealCard());
             if (horse) correct += horse->getCorrect();
         }
+        if (from->getDefensiveHorse() && from->getDefensiveHorse()->isKindOf("SixDragons")
+            && from->getMark("Equips_Nullified_to_Yourself") == 0)
+            --correct;
         if (to->getDefensiveHorse() && to->getMark("Equips_Nullified_to_Yourself") == 0) {
             horse = qobject_cast<const Horse *>(to->getDefensiveHorse()->getRealCard());
             if (horse) correct += horse->getCorrect();

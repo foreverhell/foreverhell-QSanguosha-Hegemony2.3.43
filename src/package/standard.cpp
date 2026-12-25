@@ -110,6 +110,14 @@ void EquipCard::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &tar
             CardMoveReason(CardMoveReason::S_REASON_CHANGE_EQUIP, target->objectName()));
         exchangeMove.push_back(move2);
     }
+    if (isKindOf("SixDragons") && target->getOffensiveHorse()) {
+        exchangeMove << CardsMoveStruct(target->getOffensiveHorse()->getId(), NULL, Player::DiscardPile,
+            CardMoveReason(CardMoveReason::S_REASON_CHANGE_EQUIP, target->objectName()));
+    } else if (location() == OffensiveHorseLocation && target->getDefensiveHorse()
+        && target->getDefensiveHorse()->isKindOf("SixDragons")) {
+        exchangeMove << CardsMoveStruct(target->getDefensiveHorse()->getId(), NULL, Player::DiscardPile,
+            CardMoveReason(CardMoveReason::S_REASON_CHANGE_EQUIP, target->objectName()));
+    }
     LogMessage log;
     log.from = target;
     log.type = "$Install";

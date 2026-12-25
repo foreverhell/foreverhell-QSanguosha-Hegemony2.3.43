@@ -334,6 +334,13 @@ QWidget *ServerDialog::createConversionTab()
     connect(convert_lord, &QCheckBox::toggled, convert_ss_to_lp, &QCheckBox::setChecked);
     connect(convert_lord, &QCheckBox::toggled, convert_ss_to_lp, &QCheckBox::setDisabled);
 
+    convert_six_dragons = new QCheckBox(tr("Replace Zhua Huang Fei Dian with Six Dragons"));
+    const QStringList conversions = Config.value("CardConversions").toStringList();
+    convert_six_dragons->setChecked(enable_lord || conversions.contains("SixDragon") || conversions.contains("SixDragons"));
+    convert_six_dragons->setDisabled(enable_lord);
+    connect(convert_lord, &QCheckBox::toggled, convert_six_dragons, &QCheckBox::setChecked);
+    connect(convert_lord, &QCheckBox::toggled, convert_six_dragons, &QCheckBox::setDisabled);
+
     QWidget *widget = new QWidget;
     layout->addWidget(convert_lord);
     layout->addWidget(lord_allows_majority);
@@ -346,6 +353,7 @@ QWidget *ServerDialog::createConversionTab()
     layout->addWidget(convert_ds_to_dp);
     layout->addWidget(convert_jf_to_ps);
     layout->addWidget(convert_ss_to_lp);
+    layout->addWidget(convert_six_dragons);
     widget->setLayout(layout);
     return widget;
 }
@@ -713,6 +721,7 @@ bool ServerDialog::config()
     if (convert_ds_to_dp->isChecked()) card_conversions << "DragonPhoenix";
     if (convert_jf_to_ps->isChecked()) card_conversions << "PeaceSpell";
     if (convert_ss_to_lp->isChecked()) card_conversions << "LuminousPearl";
+    if (convert_six_dragons->isChecked()) card_conversions << "SixDragons";
     Config.setValue("CardConversions", card_conversions);
 
     return true;

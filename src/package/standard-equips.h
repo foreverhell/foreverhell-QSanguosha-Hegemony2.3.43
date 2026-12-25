@@ -22,6 +22,22 @@
 #define _STANDARD_EQUIPS_H
 
 #include "standard.h"
+#include "package.h"
+
+class SixDragons : public Horse
+{
+    Q_OBJECT
+
+public:
+    Q_INVOKABLE SixDragons(Card::Suit suit = Heart, int number = 13);
+    QString getSubtype() const override;
+};
+
+class PowerEquipPackage : public Package
+{
+public:
+    PowerEquipPackage();
+};
 
 class Crossbow : public Weapon
 {

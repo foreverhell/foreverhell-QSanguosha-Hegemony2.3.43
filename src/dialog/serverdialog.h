@@ -150,6 +150,7 @@ private:
     QCheckBox *convert_jf_to_ps;
     QCheckBox *convert_ss_to_lp;
     QCheckBox *convert_lord;
+    QCheckBox *convert_six_dragons;
     QCheckBox *lord_allows_majority;
     QComboBox *battle_royal_peach;
 

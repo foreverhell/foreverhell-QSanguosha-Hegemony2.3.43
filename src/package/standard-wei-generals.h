@@ -34,6 +34,22 @@
 //     virtual void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const;
 // };
 
+class HuibianCard : public SkillCard
+{
+    Q_OBJECT
+
+public:
+    Q_INVOKABLE HuibianCard();
+    bool targetFilter(const QList<const Player *> &targets, const Player *target, const Player *self) const override;
+    bool targetsFeasible(const QList<const Player *> &targets, const Player *self) const override;
+    const Card *validate(CardUseStruct &use) const override;
+    void onUse(Room *room, const CardUseStruct &use) const override;
+    void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const override;
+
+private:
+    QString damage_target;
+};
+
 class ShensuCard : public SkillCard
 {
     Q_OBJECT

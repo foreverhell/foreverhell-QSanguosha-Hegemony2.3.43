@@ -240,8 +240,13 @@ void RoomThread::RevealResolution::finish()
     if (reveals.isEmpty())
         return;
 
+    QList<ServerPlayer *> players = owner->room->getAllPlayers();
+    ServerPlayer *current = owner->room->getCurrent();
+    if (current && players.removeOne(current))
+        players.prepend(current);
+
     bool resolved = false;
-    foreach (ServerPlayer *player, owner->room->getAllPlayers()) {
+    foreach (ServerPlayer *player, players) {
         if (player->isAlive() && reveals.contains(player)) {
             QVariant data = reveals.value(player);
             owner->trigger(GeneralShownFinished, owner->room, player, data);

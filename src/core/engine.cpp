@@ -966,10 +966,19 @@ QList<int> Engine::getRandomCards() const
     else
         list.removeOne(162);
 
-    if (card_conversions.contains("SixDragon"))
-        list.removeOne(157);
-    else
-        list.removeOne(163);
+    int six_dragons = -1;
+    int zhua_huang_fei_dian = -1;
+    foreach (int id, list) {
+        const Card *card = getEngineCard(id);
+        if (card->objectName() == "SixDragons") six_dragons = id;
+        if (card->objectName() == "ZhuaHuangFeiDian") zhua_huang_fei_dian = id;
+    }
+    if (six_dragons >= 0) {
+        if (card_conversions.contains("SixDragon") || card_conversions.contains("SixDragons"))
+            list.removeOne(zhua_huang_fei_dian);
+        else
+            list.removeOne(six_dragons);
+    }
 
     qShuffle(list);
 

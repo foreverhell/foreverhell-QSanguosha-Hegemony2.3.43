@@ -1321,12 +1321,399 @@ public:
     }
 };
 
+HuibianCard::HuibianCard()
+{
+    setSkillName("huibian");
+}
+
+bool HuibianCard::targetFilter(const QList<const Player *> &targets, const Player *target, const Player *) const
+{
+    return targets.length() < 2 && target->hasShownOneGeneral() && target->getKingdom() == "wei"
+        && target->getRole() != "careerist" && (targets.isEmpty() || (target != targets.first() && target->isWounded()));
+}
+
+bool HuibianCard::targetsFeasible(const QList<const Player *> &targets, const Player *) const
+{
+    return targets.length() == 2;
+}
+
+const Card *HuibianCard::validate(CardUseStruct &use) const
+{
+    if (!use.from->hasSkill("huibian") || use.from->getPhase() != Player::Play
+        || use.from->hasUsed("HuibianCard") || use.to.length() != 2 || !getSubcards().isEmpty()
+        || !targetFilter({}, use.to.first(), use.from)
+        || !targetFilter({use.to.first()}, use.to.last(), use.from))
+        return NULL;
+    return this;
+}
+
+void HuibianCard::onUse(Room *room, const CardUseStruct &use) const
+{
+    CardUseStruct ordered = use;
+    HuibianCard *card = new HuibianCard;
+    card->deleteLater();
+    card->setShowSkill("huibian");
+    card->damage_target = use.to.first()->objectName();
+    ordered.card = card;
+    card->SkillCard::onUse(room, ordered);
+}
+
+void HuibianCard::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const
+{
+    if (targets.length() != 2) return;
+    ServerPlayer *damaged = targets.first()->objectName() == damage_target ? targets.first() : targets.last();
+    ServerPlayer *healed = targets.first() == damaged ? targets.last() : targets.first();
+    if (damaged->isAlive()) {
+        room->damage(DamageStruct("huibian", source, damaged));
+        if (damaged->isAlive()) damaged->drawCards(2, "huibian");
+    }
+    if (healed->isAlive()) {
+        RecoverStruct recover;
+        recover.who = source;
+        room->recover(healed, recover);
+    }
+}
+
+class Huibian : public ZeroCardViewAsSkill
+{
+public:
+    Huibian() : ZeroCardViewAsSkill("huibian") {}
+    bool isEnabledAtPlay(const Player *player) const override { return !player->hasUsed("HuibianCard"); }
+    const Card *viewAs() const override
+    {
+        HuibianCard *card = new HuibianCard;
+        card->setShowSkill(objectName());
+        return card;
+    }
+};
+
+class Jieyue : public TriggerSkill
+{
+public:
+    Jieyue() : TriggerSkill("jieyue")
+    {
+        events << EventPhaseStart;
+    }
+
+    QStringList triggerable(TriggerEvent, Room *, ServerPlayer *player, QVariant &, ServerPlayer *&) const override
+    {
+        if (TriggerSkill::triggerable(player) && player->getPhase() == Player::Start && !player->isKongcheng())
+            return QStringList(objectName());
+        return {};
+    }
+
+    bool cost(TriggerEvent, Room *room, ServerPlayer *player, QVariant &, ServerPlayer *) const override
+    {
+        QList<ServerPlayer *> targets;
+        foreach (ServerPlayer *other, room->getOtherPlayers(player)) {
+            if (!other->hasShownOneGeneral() || other->getKingdom() != "wei" || other->getRole() == "careerist")
+                targets << other;
+        }
+        if (targets.isEmpty()) return false;
+        ServerPlayer *target = room->askForPlayerChosen(player, targets, objectName(), "@jieyue-target", true);
+        if (!target) return false;
+        const QList<int> ids = room->askForExchange(player, objectName(), 1, 1, "@jieyue-give:" + target->objectName(), QString(), ".|.|.|hand");
+        if (ids.isEmpty() || room->getCardOwner(ids.first()) != player || room->getCardPlace(ids.first()) != Player::PlaceHand)
+            return false;
+        QVariantList details;
+        details << QVariant::fromValue(target) << ids.first();
+        player->tag["JieyueGift"] = details;
+        return true;
+    }
+
+    bool effect(TriggerEvent, Room *room, ServerPlayer *player, QVariant &, ServerPlayer *) const override
+    {
+        const QVariantList details = player->tag.take("JieyueGift").toList();
+        ServerPlayer *target = details.value(0).value<ServerPlayer *>();
+        int id = details.value(1).toInt();
+        if (!target || target->isDead() || room->getCardOwner(id) != player || room->getCardPlace(id) != Player::PlaceHand)
+            return false;
+        room->obtainCard(target, Sanguosha->getCard(id), CardMoveReason(CardMoveReason::S_REASON_GIVE, player->objectName(), target->objectName(), objectName(), QString()), false);
+        if (target->isDead() || player->isDead()) return false;
+
+        QStringList commands{"command1", "command2", "command3", "command4", "command5", "command6"};
+        qShuffle(commands);
+        commands = commands.mid(0, 2);
+        const QString command = room->askForChoice(player, "command", commands.join("+"), QVariant(),
+            "@startcommand:" + target->objectName() + ":jieyue:#" + commands.first() + ":#" + commands.last());
+        ServerPlayer *damage_target = NULL;
+        if (command == "command1")
+            damage_target = room->askForPlayerChosen(player, room->getAlivePlayers(), objectName(), "@command-damage");
+
+        if (room->askForChoice(target, "jieyue_command", "yes+no", QVariant::fromValue(player),
+            "@jieyue-command:" + player->objectName() + "::#" + command) != "yes") {
+            room->addPlayerMark(player, "JieyueExtraDraw", 3);
+            return false;
+        }
+
+        if (command == "command1" && damage_target) {
+            room->damage(DamageStruct(objectName(), target, damage_target));
+        } else if (command == "command2") {
+            target->drawCards(1, objectName());
+            if (target->isAlive() && player->isAlive()) {
+                int count = qMin(2, target->getCardCount(true));
+                if (count > 0) {
+                    DummyCard give(room->askForExchange(target, objectName(), count, count, "@command-give:" + player->objectName()));
+                    if (give.subcardsLength() > 0)
+                        room->obtainCard(player, &give, CardMoveReason(CardMoveReason::S_REASON_GIVE, target->objectName(), player->objectName(), objectName(), QString()), false);
+                }
+            }
+        } else if (command == "command3") {
+            room->loseHp(target);
+        } else if (command == "command4") {
+            room->setPlayerCardLimitation(target, "use,response", ".|.|.|hand", false);
+            room->setPlayerMark(target, "JieyueCommand4", 1);
+        } else if (command == "command5") {
+            target->turnOver();
+            room->setPlayerMark(target, "JieyueCommand5", 1);
+        } else if (command == "command6") {
+            QList<int> keep;
+            if (!target->isKongcheng()) keep << room->askForCardChosen(target, target, "h", objectName());
+            if (target->hasEquip()) keep << room->askForCardChosen(target, target, "e", objectName());
+            DummyCard discard;
+            foreach (const Card *card, target->getCards("he")) {
+                if (!keep.contains(card->getId()) && target->canDiscard(target, card->getId()))
+                    discard.addSubcard(card);
+            }
+            if (discard.subcardsLength() > 0) room->throwCard(&discard, target);
+        }
+        if (player->isAlive()) player->drawCards(1, objectName());
+        return false;
+    }
+};
+
+class JieyueCommandRule : public TriggerSkill
+{
+public:
+    JieyueCommandRule() : TriggerSkill("#jieyue-command")
+    {
+        global = true;
+        events << DrawNCards << PreHpRecover << EventPhaseChanging;
+    }
+
+    void record(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &data) const override
+    {
+        if (!player) return;
+        if (event == DrawNCards && player->getMark("JieyueExtraDraw") > 0) {
+            data = data.toInt() + player->getMark("JieyueExtraDraw");
+            room->setPlayerMark(player, "JieyueExtraDraw", 0);
+        }
+        if (event == EventPhaseChanging && data.value<PhaseChangeStruct>().to == Player::NotActive) {
+            room->setPlayerMark(player, "JieyueExtraDraw", 0);
+            foreach (ServerPlayer *target, room->getAllPlayers(true)) {
+                if (target->getMark("JieyueCommand4") > 0) {
+                    room->setPlayerMark(target, "JieyueCommand4", 0);
+                    room->removePlayerCardLimitation(target, "use,response", ".|.|.|hand$0");
+                }
+                if (target->getMark("JieyueCommand5") > 0)
+                    room->setPlayerMark(target, "JieyueCommand5", 0);
+            }
+        }
+    }
+
+    QStringList triggerable(TriggerEvent event, Room *, ServerPlayer *player, QVariant &, ServerPlayer *&) const override
+    {
+        return event == PreHpRecover && player && player->getMark("JieyueCommand5") > 0 ? QStringList(objectName()) : QStringList();
+    }
+
+    bool effect(TriggerEvent, Room *, ServerPlayer *, QVariant &, ServerPlayer *) const override { return true; }
+};
+
+class Jianan : public TriggerSkill
+{
+public:
+    Jianan() : TriggerSkill("jianan$")
+    {
+        frequency = Compulsory;
+    }
+};
+
+class EliteGeneralFlag : public TriggerSkill
+{
+public:
+    EliteGeneralFlag() : TriggerSkill("elitegeneralflag")
+    {
+        events << EventPhaseStart << TurnStart << Death << EventLoseSkill;
+        global = true;
+    }
+
+    void record(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &data) const override
+    {
+        if (!player || (event != TurnStart && event != Death
+            && (event != EventLoseSkill || data.toString().section(':', 0, 0) != "jianan")))
+            return;
+        foreach (ServerPlayer *target, room->getAllPlayers(true)) {
+            const QStringList grant = target->tag.value("JiananGrant").toStringList();
+            if (grant.length() != 2 || (grant.first() != player->objectName() && (event != Death || target != player))) continue;
+            target->tag.remove("JiananGrant");
+            room->removePlayerDisableShow(target, objectName());
+            room->handleAcquireDetachSkills(target, "-" + grant.last(), true);
+        }
+    }
+
+    QStringList triggerable(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &, ServerPlayer *&) const override
+    {
+        if (event != EventPhaseStart || !player || player->getPhase() != Player::Start
+            || player->getKingdom() != "wei" || player->getRole() == "careerist" || !player->hasShownOneGeneral()
+            || !player->canDiscard(player, "he") || positions(player).isEmpty() || available(room).isEmpty())
+            return {};
+        ServerPlayer *lord = room->getLord("wei");
+        return lord && lord->hasLordSkill("jianan") && lord->hasShownSkill("jianan") ? QStringList(objectName()) : QStringList();
+    }
+
+    bool cost(TriggerEvent, Room *room, ServerPlayer *player, QVariant &, ServerPlayer *) const override
+    {
+        return room->askForCard(player, "..", "@elitegeneralflag", QVariant(), objectName()) != NULL;
+    }
+
+    bool effect(TriggerEvent, Room *room, ServerPlayer *player, QVariant &, ServerPlayer *) const override
+    {
+        ServerPlayer *lord = room->getLord("wei");
+        const QStringList places = positions(player);
+        if (!lord || !lord->hasLordSkill("jianan") || player->isDead() || places.isEmpty()) return false;
+        const QString place = places.length() == 1 ? places.first()
+            : room->askForChoice(player, "jianan_hide", places.join("+"));
+        const bool head = place == "head";
+        if (head ? player->hasShownGeneral1() : player->hasShownGeneral2())
+            player->hideGeneral(head);
+        if (player->isDead() || lord->isDead()) return false;
+        const QStringList choices = available(room);
+        if (choices.isEmpty()) return false;
+        const QString skill = room->askForChoice(player, "jianan_skill", choices.join("+"), QVariant(), "@jianan-skill");
+        player->tag["JiananGrant"] = QStringList{lord->objectName(), skill};
+        room->setPlayerDisableShow(player, head ? "h" : "d", objectName());
+        room->acquireSkill(player, skill);
+        return false;
+    }
+
+private:
+    static QStringList positions(const ServerPlayer *player)
+    {
+        const General *head = player->getActualGeneral1(), *deputy = player->getActualGeneral2();
+        const bool both = player->hasShownAllGenerals();
+        QStringList choices;
+        if (head && !head->isLord() && !head->objectName().startsWith("sujiang") && (both || !player->hasShownGeneral1()))
+            choices << "head";
+        if (deputy && !deputy->isLord() && !deputy->objectName().startsWith("sujiang") && (both || !player->hasShownGeneral2()))
+            choices << "deputy";
+        return choices;
+    }
+
+    static QStringList available(Room *room)
+    {
+        QStringList choices{"tuxi", "qiaobian", "xiaoguo", "jieyue", "duanliang"};
+        foreach (const ServerPlayer *player, room->getAlivePlayers()) {
+            foreach (const QString &skill, QStringList(choices)) {
+                if (player->hasSkill(skill, true) || (player->getActualGeneral1() && player->getActualGeneral1()->hasSkill(skill))
+                    || (player->getActualGeneral2() && player->getActualGeneral2()->hasSkill(skill)))
+                    choices.removeOne(skill);
+            }
+        }
+        return choices;
+    }
+};
+
+class Zongyu : public TriggerSkill
+{
+public:
+    Zongyu() : TriggerSkill("zongyu")
+    {
+        events << CardsMoveOneTime << CardFinished;
+    }
+
+    TriggerList triggerable(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &data) const override
+    {
+        TriggerList result;
+        const Card *used = event == CardFinished ? data.value<CardUseStruct>().card : NULL;
+        if (used && TriggerSkill::triggerable(player)
+            && used->isKindOf("Horse") && availableSixDragons(room, player) >= 0)
+            result.insert(player, QStringList(objectName()));
+        if (event == CardsMoveOneTime) {
+            const CardsMoveOneTimeStruct move = data.value<CardsMoveOneTimeStruct>();
+            if (move.to != player || !player || !player->isAlive() || move.to_place != Player::PlaceEquip || move.reason.m_skillName == objectName())
+                return result;
+            const Card *horse = player->getDefensiveHorse();
+            if (!horse || !horse->isKindOf("SixDragons") || !move.card_ids.contains(horse->getId())) return result;
+            foreach (ServerPlayer *owner, room->findPlayersBySkillName(objectName())) {
+                if (owner != player && (owner->getDefensiveHorse() || owner->getOffensiveHorse()))
+                    result.insert(owner, QStringList(objectName()));
+            }
+        }
+        return result;
+    }
+
+    bool cost(TriggerEvent, Room *room, ServerPlayer *player, QVariant &, ServerPlayer *owner) const override
+    {
+        return owner->askForSkillInvoke(this, QVariant::fromValue(player));
+    }
+
+    bool effect(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &, ServerPlayer *owner) const override
+    {
+        if (event == CardFinished) {
+            const int id = availableSixDragons(room, owner);
+            if (id >= 0) {
+                QList<CardsMoveStruct> moves;
+                const QList<const Card *> horses{owner->getOffensiveHorse(), owner->getDefensiveHorse()};
+                foreach (const Card *horse, horses) {
+                    if (horse) moves << CardsMoveStruct(horse->getId(), NULL, Player::DiscardPile,
+                        CardMoveReason(CardMoveReason::S_REASON_CHANGE_EQUIP, owner->objectName(), objectName(), QString()));
+                }
+                moves << CardsMoveStruct(id, owner, Player::PlaceEquip,
+                    CardMoveReason(CardMoveReason::S_REASON_PUT, owner->objectName(), objectName(), QString()));
+                room->moveCardsAtomic(moves, true);
+            }
+        } else {
+            if (owner->isDead() || player->isDead() || !player->getDefensiveHorse()
+                || !player->getDefensiveHorse()->isKindOf("SixDragons"))
+                return false;
+            QList<CardsMoveStruct> moves;
+            QList<ServerPlayer *> players{owner, player};
+            for (int i = 0; i < players.length(); ++i) {
+                ServerPlayer *from = players.at(i), *to = players.at(1 - i);
+                const QList<const Card *> horses{from->getOffensiveHorse(), from->getDefensiveHorse()};
+                foreach (const Card *horse, horses) {
+                    if (horse) moves << CardsMoveStruct(horse->getId(), to, Player::PlaceEquip,
+                        CardMoveReason(CardMoveReason::S_REASON_SWAP, from->objectName(), to->objectName(), objectName(), QString()));
+                }
+            }
+            LogMessage log;
+            log.type = "#ZongyuSwap";
+            log.from = owner;
+            log.to << player;
+            room->sendLog(log);
+            room->moveCardsAtomic(moves, true);
+        }
+        return false;
+    }
+
+private:
+    static int availableSixDragons(Room *room, ServerPlayer *owner)
+    {
+        foreach (ServerPlayer *other, room->getOtherPlayers(owner)) {
+            const Card *horse = other->getDefensiveHorse();
+            if (horse && horse->isKindOf("SixDragons")) return horse->getId();
+        }
+        foreach (int id, room->getDiscardPile()) {
+            if (Sanguosha->getEngineCard(id)->isKindOf("SixDragons")) return id;
+        }
+        return -1;
+    }
+};
+
 void StandardPackage::addWeiGenerals()
 {
     General *caocao = new General(this, "caocao", "wei"); // WEI 001
     caocao->addCompanion("dianwei");
     caocao->addCompanion("xuchu");
     caocao->addSkill(new Jianxiong);
+
+    General *lord_caocao = new General(this, "lord_caocao$", "wei", 4, true, true);
+    lord_caocao->addSkill(new Jianan);
+    lord_caocao->addSkill(new Huibian);
+    lord_caocao->addSkill(new Zongyu);
+    skills << new EliteGeneralFlag << new Jieyue << new JieyueCommandRule;
+    insertRelatedSkills("jianan", "elitegeneralflag");
+    addMetaObject<HuibianCard>();
 
     General *simayi = new General(this, "simayi", "wei", 3); // WEI 002
     simayi->addSkill(new Fankui);

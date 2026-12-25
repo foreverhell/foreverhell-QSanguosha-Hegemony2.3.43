@@ -493,6 +493,8 @@ bool Player::hasSkill(const QString &skill_name, bool include_lose) const
 
     if (!include_lose && !hasEquipSkill(skill_name) && !getAcquiredSkills().contains(skill_name) && ownSkill(skill_name) && !canShowGeneral(inHeadSkills(skill_name) ? "h" : "d"))
         return false;
+    if (getMark("JieyueCommand4") > 0 && !hasEquipSkill(skill_name) && skill->getFrequency() != Skill::Compulsory)
+        return false;
     QStringList InvalidSkill = property("invalid_skill_has").toString().split("+");
     if (InvalidSkill.contains(skill_name))
         return false;

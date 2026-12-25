@@ -4047,6 +4047,10 @@ P = 你自己, R = 你所在的房间</translation>
         <translation>有存活君主时，同势力超过半数也不转为野心家</translation>
     </message>
     <message>
+        <source>Replace Zhua Huang Fei Dian with Six Dragons</source>
+        <translation>用六龙骖驾替换爪黄飞电</translation>
+    </message>
+    <message>
         <source>Peach in battle royal</source>
         <translation>鏖战中【桃】的用法</translation>
     </message>
