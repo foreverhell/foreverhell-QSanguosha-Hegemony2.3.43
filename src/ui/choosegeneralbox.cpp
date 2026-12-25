@@ -67,9 +67,19 @@ void GeneralCardItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *,
         painter->setOpacity(0.4 * opacity());
     }
 
-    if (!_m_isUnknownGeneral)
+    if (!_m_isUnknownGeneral) {
         painter->drawPixmap(rect, G_ROOM_SKIN.getGeneralCardPixmap(objectName(), _skinId));
-    else
+        const QRect label = rect.adjusted(3, qMax(0, rect.height() - 23), -3, -3);
+        painter->save();
+        painter->fillRect(label, QColor(0, 0, 0, 190));
+        QFont font = QApplication::font();
+        font.setPixelSize(13);
+        painter->setFont(font);
+        painter->setPen(Qt::white);
+        painter->drawText(label, Qt::AlignCenter,
+            painter->fontMetrics().elidedText(Sanguosha->translate(objectName()), Qt::ElideRight, label.width() - 4));
+        painter->restore();
+    } else
         painter->drawPixmap(rect, G_ROOM_SKIN.getPixmap("generalCardBack"));
 
     if (!hasCompanion) return;

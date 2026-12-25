@@ -2965,7 +2965,7 @@ void RoomScene::updateStatus(Client::Status oldStatus, Client::Status newStatus)
     if ((newStatus & Client::ClientStatusFeatureMask) != Client::StatusHasOwnProgressBar
         && newStatus != oldStatus) {
         QApplication::alert(main_window);
-        connect(dashboard, &Dashboard::progressBarTimedOut, this, &RoomScene::doTimeout);
+        connect(dashboard, &Dashboard::progressBarTimedOut, this, &RoomScene::doTimeout, Qt::UniqueConnection);
         dashboard->showProgressBar(ClientInstance->getCountdown());
     }
 }

@@ -1649,6 +1649,7 @@ void Client::warn(const QVariant &reason_var)
 void Client::askForGeneral(const QVariant &arg)
 {
     JsonArray args = arg.value<JsonArray>();
+    if (args.size() < 3) return;
     QStringList generals;
     if (!JsonUtils::tryParse(args[0], generals)) return;
     bool single_result = args[1].toBool();

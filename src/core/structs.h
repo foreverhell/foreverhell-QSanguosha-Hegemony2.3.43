@@ -322,12 +322,14 @@ struct CardsMoveStruct
     QString from_pile_name, to_pile_name;
     Player *from, *to;
     CardMoveReason reason;
-    bool open; // helper to prevent sending card_id to unrelevant clients
-    bool is_open_pile;
+    bool open = false; // helper to prevent sending card_id to unrelevant clients
+    bool is_open_pile = false;
     bool is_last_handcard;
 
-    Player::Place origin_from_place, origin_to_place;
-    Player *origin_from, *origin_to;
+    Player::Place origin_from_place = Player::PlaceUnknown;
+    Player::Place origin_to_place = Player::PlaceUnknown;
+    Player *origin_from = NULL;
+    Player *origin_to = NULL;
     QString origin_from_pile_name, origin_to_pile_name; //for case of the movement transitted
 
     bool tryParse(const QVariant &arg);

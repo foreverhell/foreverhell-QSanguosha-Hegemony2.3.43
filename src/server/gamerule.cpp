@@ -851,6 +851,7 @@ bool GameRule::effect(TriggerEvent triggerEvent, Room *room, ServerPlayer *playe
             if (room->askForChoice(player, "firstshow", "draw+cancel", QVariant(), "@firstshow-choose") == "draw")
                 player->drawCards(2);
         }
+        break;
     }
     case BeforeCardsMove: {
         if (data.canConvert<CardsMoveOneTimeStruct>()) {
